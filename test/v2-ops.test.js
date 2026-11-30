@@ -20,6 +20,12 @@ const storage = require("../scripts/lib/storage-estimate");
 const { FakeRpc } = require("./helpers/fake-rpc");
 const { addr, U18, rawLog, canonicalOf, tmpDir } = require("./helpers/v2-fixtures");
 
+// Private temp directory for this file: tests run in parallel processes, and the cleanup assertions below
+// inspect the temp folder, so they must not share it with other test files.
+const PRIVATE_TMP = fs.mkdtempSync(path.join(os.tmpdir(), "v2ops-private-"));
+process.env.TMPDIR = PRIVATE_TMP;
+test.after(() => fs.rmSync(PRIVATE_TMP, { recursive: true, force: true }));
+
 const A = addr(0xa1), B = addr(0xb2), C = addr(0xc3);
 const DAY = 86400000;
 
