@@ -84,7 +84,7 @@ class AdaptiveScanner {
     return { progressed: true, idle: false, delayMs: remaining > 0 ? 0 : undefined };
   }
 
-  async process(start, end, logs) {
+  async process(start, end, logs, { advance = true } = {}) {
     const parsed = [];
     for (const l of logs) {
       const p = T.parseLog(l, this.cfg.chainId);
@@ -92,7 +92,7 @@ class AdaptiveScanner {
       else { this.m.malformed += 1; this.m.malformedReasons[p.reason] = (this.m.malformedReasons[p.reason] || 0) + 1; }
     }
     const { transfers, counters } = T.canonicalize(parsed);
-    const res = await this.store.commitRange({ start, end, transfers, now: this.now() });
+    const res = await this.store.commitRange({ start, end, transfers, now: this.now(), advanceCheckpoint: advance });
     await this.store.db.run("UPDATE v2_scanner_gaps SET status='resolved', resolved_at=? WHERE status='open' AND end_block <= ?", [this.now(), end]);
     for (const k of ["erc20Twins", "erc20Unmatched", "ignoredZero", "ignoredSelf"]) this.m[k] += counters[k];
     this.m.duplicates += counters.duplicates + res.duplicates;

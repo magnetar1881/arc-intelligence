@@ -90,13 +90,43 @@ process.on("unhandledRejection", (err) => console.error("Rejection:", err));
   });
 })();
 
+// ========================
+// Lensora V2 runtime. SCANNER_MODE selects legacy (default), shadow or adaptive.
+// In adaptive mode the legacy scanner is NOT started, so only one scanner writes analytics.
+// Invalid V2 configuration stops the process instead of being silently ignored.
+// ========================
+const { V2Runtime } = require("./v2/runtime");
+const { setRuntime } = require("./v2/instance");
+let v2;
+try {
+  v2 = new V2Runtime();
+  setRuntime(v2);
+} catch (e) {
+  console.error("❌ " + e.message);
+  process.exit(1);
+}
+
 // Scanner sadece SCANNER_ENABLED=true ise başlasın
 if (process.env.SCANNER_ENABLED === "true") {
-  require("./scanner/blockScanner").startScanner();
-  console.log("✅ Scanner aktif.");
+  if (v2.shouldStartLegacyScanner()) {
+    require("./scanner/blockScanner").startScanner();
+    console.log("✅ Scanner aktif (legacy).");
+  }
+  v2.start().catch((e) => console.error("V2 start failed:", e.message));
 } else {
   console.log("⏸️  Scanner devre dışı (SCANNER_ENABLED=true ile aç).");
 }
+
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} alındı, V2 runtime kapatılıyor...`);
+  try { await v2.stop(); } catch (e) { console.error("V2 stop error:", e.message); }
+  process.exit(0);
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 require("./dashboard/server");
 console.log("✅ Dashboard çalışıyor.");

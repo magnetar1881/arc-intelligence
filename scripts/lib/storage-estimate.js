@@ -109,30 +109,54 @@ async function buildAndMeasure(dir, name, rows, chainId, withIndexes) {
 }
 
 // realRecords: parsed records from the sample (may be empty). Pads with synthetic records up to targetRecords.
-async function measureStorage({ realRecords = [], targetRecords = 5000, chainId = 5042, projectRoot = process.cwd(), seed = 1 } = {}) {
+const ACTIVE_DIRS = new Set();
+const SIGNALS = { SIGINT: 2, SIGTERM: 15, SIGHUP: 1 };
+
+// Removes only a directory this module created (name check), and forgets it.
+function cleanupDir(dir) {
+  try { if (path.basename(dir).startsWith(TMP_PREFIX)) fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* best effort */ }
+  ACTIVE_DIRS.delete(dir);
+}
+
+// Handled termination signals: remove the temporary files, then let the signal take its normal effect.
+function installSignalCleanup() {
+  const handlers = {};
+  for (const sig of Object.keys(SIGNALS)) {
+    handlers[sig] = () => {
+      for (const d of [...ACTIVE_DIRS]) cleanupDir(d);
+      for (const [name, h] of Object.entries(handlers)) process.removeListener(name, h);
+      process.kill(process.pid, sig);
+    };
+    process.on(sig, handlers[sig]);
+  }
+  return () => { for (const [name, h] of Object.entries(handlers)) process.removeListener(name, h); };
+}
+
+async function measureStorage({ realRecords = [], targetRecords = 5000, chainId = 5042, projectRoot = process.cwd(), seed = 1, timeoutMs = 120000 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), TMP_PREFIX));
+  ACTIVE_DIRS.add(dir);
+  const removeHandlers = installSignalCleanup();
+  let timer;
   try {
     assertIsolatedPath(dir, projectRoot);
-    const real = realRecords.slice(0, targetRecords).sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
-    const maxBlock = real.length ? real[real.length - 1].blockNumber : 1_000_000;
-    const filler = syntheticRecords(Math.max(0, targetRecords - real.length), maxBlock + 1, mulberry32(seed));
-    const rows = real.concat(filler);
-    if (!rows.length) throw new Error("no rows to measure");
-
-    const tableOnly = await buildAndMeasure(dir, "table.sqlite", rows, chainId, false);
-    const withIndexes = await buildAndMeasure(dir, "indexed.sqlite", rows, chainId, true);
-    return {
-      records: rows.length,
-      realRecords: real.length,
-      syntheticRecords: filler.length,
-      tableOnly,
-      withIndexes,
-      schemaIndexes: INDEXES.length,
-    };
+    const work = (async () => {
+      const real = realRecords.slice(0, targetRecords).sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+      const maxBlock = real.length ? real[real.length - 1].blockNumber : 1_000_000;
+      const filler = syntheticRecords(Math.max(0, targetRecords - real.length), maxBlock + 1, mulberry32(seed));
+      const rows = real.concat(filler);
+      if (!rows.length) throw new Error("no rows to measure");
+      const tableOnly = await buildAndMeasure(dir, "table.sqlite", rows, chainId, false);
+      const withIndexes = await buildAndMeasure(dir, "indexed.sqlite", rows, chainId, true);
+      return { records: rows.length, realRecords: real.length, syntheticRecords: filler.length, tableOnly, withIndexes, schemaIndexes: INDEXES.length };
+    })();
+    work.catch(() => {}); // a late failure after a timeout must not become an unhandled rejection
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`storage measurement timed out after ${timeoutMs} ms`)), timeoutMs); });
+    return await Promise.race([work, timeout]);
   } finally {
-    // Only the directory this function created is removed.
-    if (path.basename(dir).startsWith(TMP_PREFIX)) fs.rmSync(dir, { recursive: true, force: true });
+    clearTimeout(timer);
+    removeHandlers();
+    cleanupDir(dir);
   }
 }
 
-module.exports = { measureStorage, assertIsolatedPath, syntheticRecords, mulberry32, TMP_PREFIX };
+module.exports = { measureStorage, cleanupDir, ACTIVE_DIRS, assertIsolatedPath, syntheticRecords, mulberry32, TMP_PREFIX };
