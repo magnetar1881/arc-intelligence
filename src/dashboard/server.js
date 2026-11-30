@@ -60,13 +60,30 @@ app.use((req, res, next) => {
 
 // Static dosyalar
 app.use(express.static(path.join(__dirname, "../../public")));
-app.use(express.json());
+app.use(express.json({ limit: "32kb" }));
+
+// Lensora V2: versioned, read-only intelligence API (only when started through src/app.js)
+const v2Runtime = require("../v2/instance").getRuntime();
+if (v2Runtime) {
+  app.use("/api/v2", require("../v2/api").createApiRouter({ runtime: v2Runtime }));
+}
 
 // ========================
 // API: son whale işlemleri
 // ========================
-app.get("/api/whales", (req, res) => {
+app.get("/api/whales", async (req, res, next) => {
   const limit = Math.min(parseInt(req.query.limit) || 20, 100);
+  if (v2Runtime && v2Runtime.mode === "adaptive" && v2Runtime.store) {
+    try {
+      const { compatWhales } = require("../v2/compat");
+      const legacy = await require("../v2/legacy-handle").get(v2Runtime);
+      return res.json(await compatWhales(v2Runtime.store, legacy, limit));
+    } catch (e) { console.error("compat whales fallback:", e.message); }
+  }
+  return legacyWhales(req, res, limit);
+});
+
+function legacyWhales(req, res, limit) {
   // One row per txHash: pick the wallet/type from the row with MAX(amount)
   // to avoid double-counting IN + OUT legs of the same transfer.
   db.all(
@@ -87,7 +104,7 @@ app.get("/api/whales", (req, res) => {
       res.json(rows);
     }
   );
-});
+}
 
 // ========================
 // API: top cüzdanlar
