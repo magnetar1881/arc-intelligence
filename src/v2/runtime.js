@@ -44,6 +44,9 @@ class V2Runtime {
     const cfg = this.config;
     this.store = await Store.open(cfg.db.path, { whaleThresholdUnits: cfg.scanner.whaleThreshold });
     await require("./registry").activateRegistry(this.store, cfg, this.log);
+    const { SignalEngine } = require("./signals");
+    this.signals = new SignalEngine({ store: this.store, cfg, log: this.log });
+    this.signals.attach();
     if (cfg.features.sentinel) {
       const { Sentinel } = require("./security/sentinel");
       this.sentinel = new Sentinel({ store: this.store, cfg, log: this.log });
@@ -78,6 +81,7 @@ class V2Runtime {
     if (!this.store) return;
     const result = await runRetention(this.store, this.config);
     await passiveCheckpoint(this.store);
+    try { await new (require("./usage").Usage)({ store: this.store, salt: this.config.usage.salt }).prune(); } catch (_) { /* usage pruning is best effort */ }
     this.maintenance.lastRetention = Date.now();
     this.maintenance.lastRetentionResult = result;
   }

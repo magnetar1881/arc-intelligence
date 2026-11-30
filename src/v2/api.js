@@ -8,9 +8,12 @@ const { TtlCache } = require("./cache");
 const { RateLimiter } = require("./ratelimit");
 const { buildOpenApi } = require("./openapi");
 const { Db } = require("./sqlite");
+const { Usage } = require("./usage");
 const fs = require("fs");
 
-const MODULES = [require("./routes-core"), require("./routes-protocols"), require("./routes-sentinel")];
+const MODULES = [require("./routes-core"), require("./routes-protocols"), require("./routes-sentinel"), require("./routes-signals"), require("./routes-watch"), require("./routes-usage"), require("./routes-ai")];
+// The API is read-only. These two endpoints accept a small JSON body but never change chain, wallet or custody state.
+const POST_ALLOWED = new Set(["/watch/events", "/usage", "/ai/explain-alert", "/ai/summary"]);
 function registerModule(mod) { MODULES.push(mod); }
 
 function createApiRouter({ runtime }) {
@@ -42,9 +45,15 @@ function createApiRouter({ runtime }) {
     H.sendError(res, err);
   });
 
+  const usage = runtime.store ? new Usage({ store: runtime.store, salt: cfg.usage.salt }) : null;
+  const flushTimer = usage ? setInterval(() => usage.flushApi().catch(() => {}), 60000) : null;
+  if (flushTimer && flushTimer.unref) flushTimer.unref();
+  router.use((req, res, next) => { if (usage) res.on("finish", () => usage.countApi(res.statusCode)); next(); });
+
   router.use(H.cors);
   router.use((req, res, next) => {
-    if (req.method !== "GET" && req.method !== "HEAD") return H.sendError(res, new H.ApiError(405, "method_not_allowed", "Only GET is supported on this API"));
+    if (req.method === "POST" && POST_ALLOWED.has(req.path)) { /* allowed, rate limited below */ }
+    else if (req.method !== "GET" && req.method !== "HEAD") return H.sendError(res, new H.ApiError(405, "method_not_allowed", "Only GET is supported on this API"));
     const verdict = limiter.check(H.clientKey(req, cfg.api.trustProxy));
     res.setHeader("RateLimit-Limit", String(verdict.limit));
     res.setHeader("RateLimit-Remaining", String(verdict.remaining));
@@ -52,7 +61,7 @@ function createApiRouter({ runtime }) {
     next();
   });
 
-  const ctx = { wrap, cache, runtime, legacyDb, needStore, cfg, limiter, registerInvalidation: (fn) => fn && fn(cache) };
+  const ctx = { wrap, cache, runtime, legacyDb, needStore, cfg, limiter, usage, registerInvalidation: (fn) => fn && fn(cache) };
   for (const mod of MODULES) mod.register(router, ctx);
 
   const docs = MODULES.flatMap((m) => m.docs || []);
@@ -64,7 +73,7 @@ function createApiRouter({ runtime }) {
   // refresh aggregate caches after successful indexing
   const hook = () => cache.invalidate("");
   if (runtime.store) runtime.store.onFinalized(hook);
-  router.cache = cache; router.limiter = limiter; router.docs = docs; router.close = async () => { if (legacyHandle) await legacyHandle.close(); };
+  router.cache = cache; router.limiter = limiter; router.docs = docs; router.usage = usage; router.close = async () => { if (flushTimer) clearInterval(flushTimer); if (usage) await usage.flushApi().catch(() => {}); if (legacyHandle) await legacyHandle.close(); };
   return router;
 }
 

@@ -8,12 +8,15 @@ const { createApiRouter } = require("../../src/v2/api");
 const { loadConfig } = require("../../src/v2/config");
 const { tmpDir } = require("./v2-fixtures");
 
-async function bootApi({ env = {}, scanner } = {}) {
+async function bootApi({ env = {}, scanner, aiLlm, legacy = false } = {}) {
   const t = tmpDir();
+  if (typeof env === "function") env = env(t.dir);
   const store = await Store.open(path.join(t.dir, "v2.db"));
-  const config = loadConfig({ SCANNER_MODE: "adaptive", SCANNER_ENABLED: "true", API_RATE_LIMIT_PER_MIN: "10000", ...env });
+  if (legacy) await store.db.exec("CREATE TABLE IF NOT EXISTS whales (id INTEGER PRIMARY KEY, txHash TEXT, wallet TEXT, token TEXT, amount REAL, type TEXT, source TEXT, direction TEXT, timestamp TEXT); CREATE TABLE IF NOT EXISTS signals (id INTEGER PRIMARY KEY, type TEXT, asset TEXT, confidence TEXT, explanation TEXT, created_at TEXT); INSERT INTO signals (type, asset, confidence, explanation, created_at) VALUES ('smart_cluster', 'USDC', 'high', 'old heuristic', '2026-01-01 00:00:00');");
+  const dbPath = path.join(t.dir, "v2.db");
+  const config = loadConfig({ SCANNER_MODE: "adaptive", SCANNER_ENABLED: "true", API_RATE_LIMIT_PER_MIN: "10000", V2_DB_PATH: dbPath, ...env });
   const snap = scanner === undefined ? { status: "healthy", head: 5002, lastSuccessAt: Date.now(), failStreak: 0 } : scanner;
-  const runtime = { config, mode: "adaptive", store, scanner: snap ? { snapshot: () => snap } : null, readStore: async () => store, snapshot: async () => ({ mode: "adaptive", scanner: snap }) };
+  const runtime = { config, mode: "adaptive", store, scanner: snap ? { snapshot: () => snap } : null, aiLlm, readStore: async () => store, snapshot: async () => ({ mode: "adaptive", scanner: snap }) };
   const app = express();
   const router = createApiRouter({ runtime });
   app.use("/api/v2", router);
