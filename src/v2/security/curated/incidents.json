@@ -1,0 +1,4 @@
+{
+  "$comment": "Verified Arc security incidents. Empty on purpose: no incident has been verified, and nothing is invented. Add records only with a public source URL and a verification timestamp (see docs/SECURITY_SOURCES.md).",
+  "incidents": []
+}

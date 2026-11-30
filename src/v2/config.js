@@ -108,6 +108,19 @@ function loadConfig(env = process.env) {
       trustProxy: bool("TRUST_PROXY", false),
       opsToken: env.V2_OPS_TOKEN || "",
     },
+    sentinel: {
+      maxHops: int("SENTINEL_MAX_HOPS", 2, 1, 4),
+      maxNodes: int("SENTINEL_MAX_NODES", 40, 1, 200),
+      alertCooldownMin: int("ALERT_COOLDOWN_MIN", 30, 1, 1440),
+      periodicMin: int("SENTINEL_PERIODIC_MIN", 5, 1, 60),
+      curatedFile: env.SENTINEL_CURATED_FILE || "",
+    },
+    watch: {
+      maxAddresses: int("WATCH_MAX_ADDRESSES", 20, 1, 100),
+      defaultThresholdUnits: int("WATCH_DEFAULT_THRESHOLD", 100000, 1, 1000000000),
+    },
+    signals: { windowMin: int("SIGNAL_WINDOW_MIN", 30, 5, 1440), maxEvidence: int("SIGNAL_MAX_EVIDENCE", 20, 1, 100) },
+    ai: { timeoutMs: int("AI_TIMEOUT_MS", 15000, 1000, 60000), maxContextChars: int("AI_MAX_CONTEXT_CHARS", 6000, 1000, 30000), rateLimitPerMin: int("AI_RATE_LIMIT_PER_MIN", 6, 1, 120), cacheTtlSec: int("AI_CACHE_TTL_SEC", 600, 10, 86400) },
     usage: { salt: env.USAGE_SALT || "" },
   };
 

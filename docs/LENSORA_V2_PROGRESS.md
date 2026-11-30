@@ -21,7 +21,7 @@ Status legend: `done` implemented and tested, `partial` implemented but not full
 | P3 | Mode wiring (legacy/shadow/adaptive), shadow report, legacy compat, retention, disk guard, temp-DB cleanup | done (15 tests) |
 | P4 | Developer API v2, caching, rate limiting, health, OpenAPI, whale/wallet/flow queries, compat feed | done (14 tests + live app smoke) |
 | P5 | Protocol registry (official sources), group flows, protocol routes | done (7 tests) |
-| P6 | Lensora Sentinel (sources, rules, alerts, bounded graph) | todo |
+| P6 | Lensora Sentinel (sources, rules, alerts, bounded graph, routes) | done (18 tests; external sources blocked with probe evidence; shipped incident file empty) |
 | P7 | Signals redesign, AI context, usage analytics, watch cursor | todo |
 | P8 | Frontend, SEO, docs, benchmark, final matrix | todo |
 

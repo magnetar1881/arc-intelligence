@@ -44,6 +44,13 @@ class V2Runtime {
     const cfg = this.config;
     this.store = await Store.open(cfg.db.path, { whaleThresholdUnits: cfg.scanner.whaleThreshold });
     await require("./registry").activateRegistry(this.store, cfg, this.log);
+    if (cfg.features.sentinel) {
+      const { Sentinel } = require("./security/sentinel");
+      this.sentinel = new Sentinel({ store: this.store, cfg, log: this.log });
+      await this.sentinel.init();
+      this.sentinel.attach();
+      this.timers.push(setInterval(() => this.sentinel.periodic().catch(() => {}), cfg.sentinel.periodicMin * 60 * 1000));
+    }
     const rpc = createRpc({ url: this.env.RPC_URL, timeoutMs: cfg.scanner.rpcTimeoutMs });
     this.scanner = new AdaptiveScanner({ rpc, store: this.store, config: cfg, log: this.log, diskFreeBytes: () => freeBytes(path.dirname(cfg.db.path)) });
     this.scanner.start();
