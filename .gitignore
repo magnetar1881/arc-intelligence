@@ -11,3 +11,5 @@ data/*.db-shm
 .DS_Store
 recovery/
 data/*.db*
+# generated RPC diagnostic reports (may contain operational details)
+rpc-diagnostics-report*.json

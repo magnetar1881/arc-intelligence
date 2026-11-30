@@ -9,6 +9,7 @@
     "dev": "node --watch src/app.js",
     "scanner": "SCANNER_ENABLED=true node src/app.js",
     "create-wallet": "tsx --env-file=.env create-wallet.ts",
+    "rpc:diagnostics": "node scripts/rpc-diagnostics.js",
     "test": "node --test test/**/*.test.js"
   },
   "keywords": [
