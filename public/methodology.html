@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Methodology and data coverage | Lensora</title>
+<meta name="description" content="How Lensora indexes USDC and EURC on Arc mainnet, what is covered and what is not, how Wallet Activity Score, signals and Sentinel severity and confidence work, and what Lensora does not claim.">
+<link rel="canonical" href="https://lensora.xyz/methodology">
+<meta property="og:title" content="Methodology and coverage | Lensora"><meta property="og:description" content="What Lensora measures on Arc, how, and its limits."><meta property="og:url" content="https://lensora.xyz/methodology"><meta property="og:type" content="article">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Lensora methodology and data coverage","url":"https://lensora.xyz/methodology","publisher":{"@type":"Organization","name":"Lensora","url":"https://lensora.xyz"}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page" style="max-width:820px">
+  <h1>Methodology and data coverage</h1>
+  <p class="sub">Lensora is an analytics product for stablecoin activity on Arc mainnet (chain ID 5042). It reads public chain data. It does not hold funds, sign transactions for you or give financial advice.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+
+  <h2>What is indexed</h2>
+  <div class="card card-pad note"><ul>
+    <li>USDC and EURC transfer events on Arc mainnet. On Arc, native USDC transfers are logged by a system emitter at 18 decimals, and ERC-20 USDC calls also emit a 6-decimal event; Lensora counts such a transfer once.</li>
+    <li>USDC and EURC are never added together. Amounts are exact decimal values.</li>
+    <li>Whale Radar lists transfers of 100,000 units or more. Mint and burn are issuer operations and are separate.</li>
+    <li>Gas fees, block rewards and zero-value or self transfers are not logged as USDC transfers by Arc and are not counted.</li>
+    <li>Arc has deterministic finality, so indexed blocks are not reorganized.</li>
+  </ul></div>
+
+  <h2>Coverage and freshness</h2>
+  <div class="card card-pad note"><ul>
+    <li>Coverage begins at the indexer start block. History before that block is not included, and older rows from the earlier sampling scanner are marked <em>legacy</em> and may be incomplete.</li>
+    <li>Every response states its coverage state: healthy, catching up, degraded, paused, stale or unavailable. Lensora does not label its data as complete while any block range is missing.</li>
+    <li>Raw transfer rows are kept for a limited window. Daily aggregates, large transfers and security evidence are kept longer.</li>
+  </ul></div>
+
+  <h2>Wallet Activity Score</h2>
+  <div class="card card-pad note">A number from 0 to 1 built from observed volume, transfer frequency, recency and counterparty breadth. It measures activity only. It is not a balance, profit, trading skill, risk rating or identity claim.</div>
+
+  <h2>Signals</h2>
+  <div class="card card-pad note">Signals describe observed patterns (a large transfer, several addresses receiving large amounts in a window, one wallet sending one asset and receiving another). They do not claim buying, selling, accumulation, coordination, conversion or intent. Each signal lists its evidence and limitations, and unchanged evidence does not produce new signals. Signals created by the original engine are kept and marked as legacy.</div>
+
+  <h2>Protocols</h2>
+  <div class="card card-pad note">Only protocols whose addresses are published in official documentation are listed, each with its source. Activity is observed stablecoin transfers of those addresses. It is not TVL, liquidity or protocol health.</div>
+
+  <h2>Sentinel</h2>
+  <div class="card card-pad note"><ul>
+    <li><strong>Severity</strong> (Critical, High, Medium, Informational, Unknown) and <strong>confidence</strong> (confirmed, high, medium, low) are separate. Critical requires a verified, high-confidence incident record.</li>
+    <li>Alerts come from deterministic rules. AI may explain an alert but never creates or confirms an incident.</li>
+    <li>Verified facts are shown separately from analytical inference, such as bounded downstream exposure.</li>
+    <li>Sending funds to a flagged address does not make the sender malicious. Using a bridge or privacy-related contract never raises risk by itself. Where visibility ends at a bridge, Lensora says so.</li>
+    <li>External security feeds are disabled unless their Arc support, terms and access have been verified. Today only manually verified records can be used, and none are registered unless the incidents page shows them.</li>
+    <li>Lensora cannot detect every attack, does not identify wallet owners and does not trace hidden amounts or recipients.</li>
+  </ul></div>
+
+  <h2>Privacy</h2>
+  <div class="card card-pad note">Usage statistics count anonymous browser sessions with a random token, never IP addresses or wallet addresses, and are not unique people. Your watchlist stays in your browser.</div>
+</main>
+<script src="/v2.js"></script>
+<script>L.page("/methodology", null); L.banner(document.getElementById("banner"));</script>
+</body>
+</html>

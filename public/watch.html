@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Watch — follow Arc wallets for USDC and EURC activity | Lensora</title>
+<meta name="description" content="Watch up to 20 Arc wallets for incoming and outgoing USDC and EURC transfers with your own amount thresholds. Your list stays in your browser. Notifications only work while the page is open.">
+<link rel="canonical" href="https://lensora.xyz/watch">
+<meta property="og:title" content="Watch | Lensora"><meta property="og:description" content="Follow wallets on Arc with personal thresholds. Stored in your browser."><meta property="og:url" content="https://lensora.xyz/watch"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Watch</h1>
+  <p class="sub">Follow up to 20 wallets. The list is stored only in this browser (the same list the Overview watch uses). While this page is open it checks for new activity every 20 seconds and keeps every event it finds, even when more than 20 arrive between checks. <strong>Notifications work only while this page is open</strong>: there is no background delivery when the browser is closed.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <form class="filters" id="form">
+    <label>Wallet <input type="text" id="w" size="44" maxlength="42" placeholder="0x…" autocomplete="off" required/></label>
+    <label>Asset <select id="t"><option value="ANY">Any</option><option>USDC</option><option>EURC</option></select></label>
+    <label>Direction <select id="d"><option value="">IN and OUT</option><option>IN</option><option>OUT</option></select></label>
+    <label>Min amount <input type="number" id="m" value="100000" min="0" step="1"/></label>
+    <button class="btn primary" type="submit">Add</button><button class="btn" type="button" id="notify">Enable browser notifications</button>
+  </form>
+  <div id="msg" class="note" role="status"></div>
+  <h2>Watched wallets</h2><div id="list"></div>
+  <h2>Verified security events for watched wallets</h2><div id="sec" class="note">Shown when Sentinel is enabled and a watched wallet is linked to a verified incident.</div>
+  <h2>Notification history (this browser)</h2><div id="hist"></div><button class="btn" id="clear">Clear history</button>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var E = L.el, WK = "lensora_watches", CK = "lensora_watch_cursor_v2", HK = "lensora_watch_history", MAX = 20;
+  L.page("/watch", "watch"); L.banner(document.getElementById("banner"));
+  var load = function (k, d) { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(d)); } catch (_) { return d; } };
+  var save = function (k, v) { localStorage.setItem(k, JSON.stringify(v)); };
+  var msg = function (t) { document.getElementById("msg").textContent = t; };
+
+  function renderList() {
+    var box = document.getElementById("list"); box.textContent = ""; var w = load(WK, []);
+    if (!w.length) { L.state(box, "empty", "No wallets watched yet."); return; }
+    w.forEach(function (x, i) { box.appendChild(E("div", { class: "card card-pad" }, [E("span", { class: "mono", text: x.wallet }), E("span", { class: "note", text: "  " + (x.token || "ANY") + " · " + (x.direction || "IN+OUT") + " · min " + L.fmtAmt(String(x.minAmount)) + " " }), E("button", { class: "btn", type: "button", "aria-label": "Remove " + L.short(x.wallet), onclick: function () { w.splice(i, 1); save(WK, w); save(CK, null); renderList(); } }, ["Remove"])])); });
+  }
+  function renderHist() {
+    var box = document.getElementById("hist"); box.textContent = ""; var h = load(HK, []);
+    if (!h.length) { L.state(box, "empty", "No events recorded in this browser yet."); return; }
+    h.slice().reverse().slice(0, 100).forEach(function (e) { box.appendChild(E("div", { class: "card card-pad" }, [E("span", { class: "tag " + (e.direction === "IN" ? "fact" : ""), text: e.direction }), E("span", { class: "mono", text: " " + L.fmtAmt(e.amount) + " " + e.asset + " " }), E("span", { class: "note", text: L.short(e.wallet) + " · " + L.fmtTime(e.timestamp) + " · " }), L.link(L.explorerTx(e.txHash), "tx")])); });
+  }
+
+  document.getElementById("form").addEventListener("submit", function (ev) {
+    ev.preventDefault(); var w = load(WK, []), a = document.getElementById("w").value.trim().toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(a)) { msg("That is not a valid address."); return; }
+    if (w.length >= MAX) { msg("You can watch at most " + MAX + " wallets."); return; }
+    if (w.some(function (x) { return x.wallet === a && x.token === document.getElementById("t").value; })) { msg("Already watching that wallet and asset."); return; }
+    w.push({ wallet: a, token: document.getElementById("t").value, minAmount: Number(document.getElementById("m").value) || 0, direction: document.getElementById("d").value || null });
+    save(WK, w); save(CK, null); msg("Added."); renderList(); document.getElementById("w").value = "";
+  });
+  document.getElementById("clear").addEventListener("click", function () { save(HK, []); renderHist(); });
+  document.getElementById("notify").addEventListener("click", function () { if (!("Notification" in window)) { msg("This browser does not support notifications."); return; } Notification.requestPermission().then(function (p) { msg(p === "granted" ? "Notifications enabled while this page is open." : "Notifications were not enabled."); }); });
+
+  var busy = false;
+  function poll() {
+    var w = load(WK, []); if (!w.length || busy || document.hidden) return; busy = true;
+    var body = { wallets: w.map(function (x) { return x.wallet; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, MAX), minUnits: Math.min.apply(null, w.map(function (x) { return Number(x.minAmount) || 0; })), limit: 200, includeSecurity: true };
+    var cur = load(CK, null); if (cur) body.cursor = cur; else body.sinceMinutes = 60;
+    L.api("/watch/events", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+      busy = false;
+      if (!r.ok) { if (r.status === 503) msg("Indexed data is not available yet; watch will start when it is."); return; }
+      var d = r.body.data, hist = load(HK, []), seen = {}; hist.forEach(function (e) { seen[e.eventId] = 1; });
+      d.events.forEach(function (e) {
+        if (seen[e.eventId]) return;
+        var match = w.some(function (x) { return x.wallet === e.wallet && (x.token === "ANY" || x.token === e.asset) && Number(e.amount) >= (Number(x.minAmount) || 0) && (!x.direction || x.direction === e.direction); });
+        if (!match) return; hist.push(e); seen[e.eventId] = 1;
+        if ("Notification" in window && Notification.permission === "granted") { try { new Notification("Lensora watch", { body: e.direction + " " + L.fmtAmt(e.amount) + " " + e.asset + " · " + L.short(e.wallet) }); } catch (_) {} }
+      });
+      save(HK, hist.slice(-200)); save(CK, d.cursor); renderHist();
+      if (d.security && d.security.events && d.security.events.length) { var s = document.getElementById("sec"); s.textContent = ""; d.security.events.forEach(function (x) { s.appendChild(E("div", { class: "card card-pad" }, [E("span", { class: "tag sev-" + x.severity, text: x.severity }), E("span", { class: "tag", text: "confidence " + x.confidence }), E("div", { class: "note", text: x.explanation })])); }); }
+      if (d.hasMore) poll();
+    });
+  }
+  renderList(); renderHist(); poll(); setInterval(poll, 20000); document.addEventListener("visibilitychange", poll);
+})();
+</script>
+</body>
+</html>

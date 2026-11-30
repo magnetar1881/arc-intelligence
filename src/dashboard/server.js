@@ -822,6 +822,14 @@ app.get("/bridge", (req, res) => {
   res.sendFile(path.join(__dirname, "../../public/bridge.html"));
 });
 
+// Lensora V2 intelligence pages (static HTML, data comes from /api/v2)
+for (const page of ["whale-radar", "capital-flows", "wallet-intelligence", "protocols", "sentinel", "watch", "developers", "methodology"]) {
+  app.get("/" + page, (req, res) => {
+    trackView(req);
+    res.sendFile(path.join(__dirname, "../../public/" + page + ".html"));
+  });
+}
+
 app.get("/wallets/:address", (req, res) => {
   trackView(req);
   res.sendFile(path.join(__dirname, "../../public/wallet.html"));

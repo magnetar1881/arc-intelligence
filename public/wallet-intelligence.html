@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Wallet Intelligence — indexed USDC and EURC activity on Arc | Lensora</title>
+<meta name="description" content="Look up the indexed USDC and EURC activity of an Arc address: observed inflow, outflow, counterparties and a Wallet Activity Score. Activity only: not a balance, profit or identity claim.">
+<link rel="canonical" href="https://lensora.xyz/wallet-intelligence">
+<meta property="og:title" content="Wallet Intelligence | Lensora"><meta property="og:description" content="Indexed stablecoin activity of an Arc address, with stated coverage and limits."><meta property="og:url" content="https://lensora.xyz/wallet-intelligence"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Wallet Intelligence</h1>
+  <p class="sub">Indexed USDC and EURC activity for one address. USDC and EURC are shown separately. This is observed transfer activity inside Lensora's coverage: it is not the wallet's balance, profit or owner. For the live balance and the wallet story, open the <a href="/wallet">wallet page</a>.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <form class="filters" id="form"><label>Address <input type="text" id="addr" size="46" maxlength="42" placeholder="0x…" autocomplete="off" required/></label><button class="btn primary" type="submit">Look up</button></form>
+  <div id="out"><div class="state">Enter an Arc address to see its indexed activity.</div></div>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var E = L.el, out = document.getElementById("out"); L.page("/wallet-intelligence", "wallet_lookup"); L.banner(document.getElementById("banner"));
+  var qs = new URLSearchParams(location.search).get("address"); if (qs) { document.getElementById("addr").value = qs; run(qs); }
+
+  function stat(label, value, note) { return E("div", { class: "stat" }, [E("span", { text: label }), E("b", { text: value }), note ? E("div", { class: "note", text: note }) : null]); }
+
+  function render(d) {
+    out.textContent = "";
+    out.appendChild(E("p", { class: "note" }, [L.link(d.explorerUrl, d.address), " "]));
+    if (!d.indexed) { out.appendChild(E("div", { class: "state", text: "No activity for this address in Lensora's indexed coverage. That does not mean the address has never been used." })); }
+    Object.keys(d.assets || {}).forEach(function (asset) {
+      var a = d.assets[asset];
+      out.appendChild(E("h2", { text: asset }));
+      out.appendChild(E("div", { class: "grid" }, [stat("Observed inflow", L.fmtAmt(a.incoming.amount), a.incoming.count + " transfers"), stat("Observed outflow", L.fmtAmt(a.outgoing.amount), a.outgoing.count + " transfers"),
+        stat("Net observed flow", L.fmtAmt(a.netObservedFlow), "difference of observed transfers, not a balance"), stat("First / last indexed", L.fmtTime(a.firstIndexedAt).slice(0, 10) + " / " + L.fmtTime(a.lastIndexedAt).slice(0, 10), "blocks " + a.firstIndexedBlock + " to " + a.lastIndexedBlock)]));
+      if (a.minted !== "0" || a.burned !== "0") out.appendChild(E("p", { class: "note", text: "Minted to this address: " + L.fmtAmt(a.minted) + " · burned from it: " + L.fmtAmt(a.burned) + " (issuer operations, not ordinary transfers)." }));
+    });
+    var s = d.walletActivityScore;
+    out.appendChild(E("h2", { text: "Wallet Activity Score" }));
+    out.appendChild(E("div", { class: "card card-pad" }, [E("div", { class: "mono", text: s.score.toFixed(2) + " / 1.00" }), E("p", { class: "note", text: s.methodology + " Components: " + Object.keys(s.components).map(function (k) { return k + " " + s.components[k]; }).join(", ") + "." })]));
+    out.appendChild(E("h2", { text: "Context" }));
+    var ctx = E("div", { class: "card card-pad note" });
+    ctx.appendChild(E("div", { text: "Unique counterparties: " + d.uniqueCounterparties.count + " (" + d.uniqueCounterparties.scope + ")." }));
+    ctx.appendChild(E("div", { text: "Last 24h: " + d.activityChange.last24h.count + " transfers, previous 24h: " + d.activityChange.previous24h.count + "." }));
+    (d.labels || []).forEach(function (l) { ctx.appendChild(E("div", {}, [E("span", { class: "tag fact", text: "verified label" }), l.label + " (" + l.category + ") ", l.sourceUrl ? L.link(l.sourceUrl, "source") : null])); });
+    if (d.protocol) ctx.appendChild(E("div", {}, [E("span", { class: "tag fact", text: "protocol" }), d.protocol.name || d.protocol.id]));
+    (d.security || []).forEach(function (x) { ctx.appendChild(E("div", {}, [E("span", { class: "tag fact", text: "verified incident record" }), (x.title || x.incidentId || "incident") + " (" + (x.role || "linked") + ") ", x.sourceUrl ? L.link(x.sourceUrl, "source") : null])); });
+    if (!(d.labels || []).length && !d.protocol && !(d.security || []).length) ctx.appendChild(E("div", { text: "No verified label, protocol or security record is linked to this address." }));
+    out.appendChild(ctx);
+    out.appendChild(E("h2", { text: "Recent large transfers (100,000+)" }));
+    var list = d.recentLargeTransfers || [];
+    if (!list.length) { out.appendChild(E("div", { class: "state", text: "No transfers of 100,000 units or more indexed for this address." })); return; }
+    var tb = E("tbody");
+    list.forEach(function (r) { tb.appendChild(E("tr", {}, [E("td", { class: "mono", text: L.fmtTime(r.timestamp) }), E("td", { text: r.asset }), E("td", { class: "mono " + (r.direction === "IN" ? "in" : "out"), text: r.direction }), E("td", { class: "mono", text: L.fmtAmt(r.amount) }), E("td", {}, [r.counterparty ? L.link(L.explorerAddr(r.counterparty), L.short(r.counterparty)) : "-"]), E("td", {}, [L.link(r.explorerUrl, L.short(r.txHash))])])); });
+    out.appendChild(E("div", { class: "card" }, [E("div", { class: "tbl-wrap" }, [E("table", {}, [E("thead", {}, [E("tr", {}, ["Time", "Asset", "Dir", "Amount", "Counterparty", "Tx"].map(function (h) { return E("th", { text: h }); }))]), tb])])]));
+  }
+
+  function run(a) {
+    L.state(out, "info", "Loading…");
+    L.api("/wallets/" + encodeURIComponent(a.trim())).then(function (r) {
+      if (!r.ok) { L.state(out, "error", r.status === 400 ? "That is not a valid address (0x followed by 40 hex characters)." : L.errText(r)); return; }
+      render(r.body.data);
+    });
+  }
+  document.getElementById("form").addEventListener("submit", function (e) { e.preventDefault(); run(document.getElementById("addr").value); });
+})();
+</script>
+</body>
+</html>

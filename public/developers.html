@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Developer API — read-only Arc stablecoin intelligence | Lensora</title>
+<meta name="description" content="Lensora's versioned, read-only API for Arc mainnet USDC and EURC activity: whale transfers, wallet activity, daily flows, verified protocols, signals and Sentinel alerts. OpenAPI, curl and JavaScript examples, pagination and rate limits.">
+<link rel="canonical" href="https://lensora.xyz/developers">
+<meta property="og:title" content="Developer API | Lensora"><meta property="og:description" content="Read-only, versioned, documented API for Arc stablecoin intelligence."><meta property="og:url" content="https://lensora.xyz/developers"><meta property="og:type" content="website">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Lensora Developer API","url":"https://lensora.xyz/developers","about":"Read-only API for USDC and EURC activity on Arc mainnet","publisher":{"@type":"Organization","name":"Lensora","url":"https://lensora.xyz"}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Developer API</h1>
+  <p class="sub">A versioned, read-only JSON API at <span class="mono">/api/v2</span>. It never sends transactions, never takes custody, and never calls the chain per request: every response comes from Lensora's index and states its coverage and freshness. The machine-readable description is <a href="/api/v2/openapi.json">/api/v2/openapi.json</a> (OpenAPI 3).</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <h2>Quick start</h2>
+  <pre class="code">curl https://lensora.xyz/api/v2/whales?limit=5&amp;asset=USDC
+curl https://lensora.xyz/api/v2/wallets/0xYourAddress
+curl https://lensora.xyz/api/v2/flows/daily?days=7
+curl https://lensora.xyz/api/v2/coverage</pre>
+  <pre class="code">// JavaScript
+const res = await fetch("https://lensora.xyz/api/v2/whales?limit=5");
+const { data, page, meta } = await res.json();   // meta.coverage and meta.generatedAt are always present
+if (page.hasMore) { /* next: ?cursor= + page.nextCursor */ }</pre>
+  <h2>Conventions</h2>
+  <div class="card card-pad note"><ul>
+    <li><strong>Amounts</strong> are exact decimal strings (USDC and EURC are never added together). Raw amounts are also provided where useful.</li>
+    <li><strong>Pagination</strong> is cursor based: pass <span class="mono">page.nextCursor</span> as <span class="mono">cursor</span>. Page size is capped; invalid input returns 400.</li>
+    <li><strong>Errors</strong> use <span class="mono">{"error":{"code","message"}}</span>. 429 includes <span class="mono">Retry-After</span>. 503 means indexed data is not available, not that data is empty.</li>
+    <li><strong>Rate limits</strong>: per client, returned in <span class="mono">RateLimit-Limit</span> and <span class="mono">RateLimit-Remaining</span> headers. Cache responses; most are cached for 5 to 60 seconds.</li>
+    <li><strong>CORS</strong>: GET only, no credentials. Watch and AI endpoints are POST and same-origin.</li>
+    <li><strong>Time</strong>: ISO 8601 UTC. Daily aggregates use UTC days; incomplete days are flagged.</li>
+    <li><strong>Coverage</strong>: Lensora indexes USDC and EURC on Arc mainnet (chain ID 5042) from its start block forward. See <a href="/methodology">methodology</a>.</li>
+  </ul></div>
+  <h2>Endpoints</h2>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead><tbody id="eps"></tbody></table></div><div id="epstatus"></div></div>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var E = L.el; L.page("/developers", "developer_api"); L.banner(document.getElementById("banner"));
+  var tb = document.getElementById("eps"), st = document.getElementById("epstatus");
+  L.state(st, "info", "Loading endpoints…");
+  fetch("/api/v2/openapi.json").then(function (r) { return r.json(); }).then(function (d) {
+    st.textContent = "";
+    Object.keys(d.paths).sort().forEach(function (p) {
+      Object.keys(d.paths[p]).forEach(function (m) {
+        var o = d.paths[p][m], prm = (o.parameters || []).map(function (x) { return x.name; }).join(", ");
+        tb.appendChild(E("tr", {}, [E("td", { class: "mono", text: m.toUpperCase() }), E("td", { class: "mono", text: "/api/v2" + p }), E("td", { text: o.summary + (prm ? " Parameters: " + prm + "." : "") })]));
+      });
+    });
+  }).catch(function () { L.state(st, "error", "The OpenAPI document could not be loaded. See /api/v2/openapi.json."); });
+})();
+</script>
+</body>
+</html>
