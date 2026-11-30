@@ -10,7 +10,7 @@ const { buildOpenApi } = require("./openapi");
 const { Db } = require("./sqlite");
 const fs = require("fs");
 
-const MODULES = [require("./routes-core")];
+const MODULES = [require("./routes-core"), require("./routes-protocols")];
 function registerModule(mod) { MODULES.push(mod); }
 
 function createApiRouter({ runtime }) {

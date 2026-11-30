@@ -1,0 +1,243 @@
+{
+  "generatedBy": "scripts/v2-registry-seed.js",
+  "verifiedAt": "2026-11-30",
+  "sources": [
+    {
+      "name": "Arc contract addresses (official)",
+      "url": "https://docs.arc.io/arc/references/contract-addresses.md"
+    },
+    {
+      "name": "Peach Arc Aggregator contract addresses (protocol docs)",
+      "url": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+    }
+  ],
+  "protocols": [
+    {
+      "id": "circle-cctp",
+      "name": "Circle CCTP",
+      "category": "bridge",
+      "website": "https://developers.circle.com/cctp",
+      "docsUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "coverageNote": "Only the CCTP contracts listed by the official Arc contract page are registered. Mint and burn events are not interpreted as cross-chain flows without transaction-level evidence.",
+      "addresses": [
+        {
+          "address": "0x28b5a0e9c621a5badaa536219b3a228c8168cf5d",
+          "role": "TokenMessengerV2",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0x71f54f818671cd0d7ea140da213e5c8b5c92a408",
+          "role": "TokenMessengerWithFees",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0x81d40f21f12a8f0e3252bccb954d722d4c464b64",
+          "role": "MessageTransmitterV2",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0xfd78ee919681417d192449715b2594ab58f5d002",
+          "role": "TokenMinterV2",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0xec546b6b005471ecf012e5af77fbec07e0fd8f78",
+          "role": "MessageV2",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0x431871229103b780868f8c6bb820cd16ecf942bc",
+          "role": "CrossChainTokenService",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "id": "circle-gateway",
+      "name": "Circle Gateway",
+      "category": "bridge",
+      "website": "https://developers.circle.com/gateway",
+      "docsUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "coverageNote": "Gateway contracts as listed by the official Arc contract page.",
+      "addresses": [
+        {
+          "address": "0x77777777dcc4d5a8b6e418fd04d8997ef11000ee",
+          "role": "GatewayWallet",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0x2222222d7164433c4c09b0b0d809a9b52c04c205",
+          "role": "GatewayMinter",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "id": "stablefx",
+      "name": "StableFX",
+      "category": "fx",
+      "website": "https://developers.circle.com/stablefx",
+      "docsUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "coverageNote": "Only the FxEscrow contract is registered. Escrow movements are not a verified swap or conversion.",
+      "addresses": [
+        {
+          "address": "0xe2e5f173576b513d994073ccbdacbe027d43dfe6",
+          "role": "FxEscrow",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "id": "usyc",
+      "name": "USYC",
+      "category": "tokenized-yield",
+      "website": "https://developers.circle.com/tokenized/usyc/overview",
+      "docsUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "coverageNote": "Teller and Entitlements contracts only. Observed USDC movements are not fund NAV or TVL.",
+      "addresses": [
+        {
+          "address": "0x51a8ce47dc08ba5cd19c7aa84ea6fd6664f60f9b",
+          "role": "Teller",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        },
+        {
+          "address": "0xb69ecb156dc0028198028c501340d5367845ca72",
+          "role": "Entitlements",
+          "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "id": "peach-aggregator",
+      "name": "Peach Arc Aggregator",
+      "category": "dex-aggregator",
+      "website": "https://docs.peach.ag",
+      "docsUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md",
+      "coverageNote": "Execution router proxy, settlement module and adapters from Peach's own documentation. Liquidity pools are not registered, so this is transfer activity and not DEX liquidity.",
+      "addresses": [
+        {
+          "address": "0x2528f3190603b85a155d48c31946703d71f921ed",
+          "role": "ArcExecutionRouter proxy",
+          "sourceUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+        },
+        {
+          "address": "0xbf969bb9939fbb0740f3620d65394b1ba19b21c4",
+          "role": "ArcSettlementModule",
+          "sourceUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+        },
+        {
+          "address": "0x6e29936f69a421c7f271edc1e514e7177eaacd5b",
+          "role": "Uniswap V2 adapter",
+          "sourceUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+        },
+        {
+          "address": "0xa29a80c317173c82219dd3e6becfcf47c779f82b",
+          "role": "Uniswap V3 adapter",
+          "sourceUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+        },
+        {
+          "address": "0x2d1bbf2a699f0c6cdd8aba3e2154e81baec7b827",
+          "role": "Uniswap V4 adapter",
+          "sourceUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+        },
+        {
+          "address": "0x3ac3c6bd0e8613c722ce5205b3c5b1a68ece5cac",
+          "role": "Peach Launchpad adapter",
+          "sourceUrl": "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    }
+  ],
+  "labels": [
+    {
+      "label": "USDC (ERC-20 interface)",
+      "address": "0x3600000000000000000000000000000000000000",
+      "category": "token",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "EURC",
+      "address": "0xbef5f6d51cb62b58e6a8f77868681825c6fe21c1",
+      "category": "token",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "USYC token",
+      "address": "0x8a5d989bbb96929f689b0200f435f53da42bf490",
+      "category": "token",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "Memo",
+      "address": "0x5294e9927c3306dcbadb03fe70b92e01ccede505",
+      "category": "infrastructure",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "Multicall3From",
+      "address": "0x522faf9a91c41c443c66765030741e4aace147d0",
+      "category": "infrastructure",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "Multicall3",
+      "address": "0xca11bde05977b3631167028862be2a173976ca11",
+      "category": "infrastructure",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "Permit2",
+      "address": "0x000000000022d473030f116ddee9f6b43ac78ba3",
+      "category": "infrastructure",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "ERC-8004 IdentityRegistry",
+      "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "category": "registry",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "ERC-8004 ReputationRegistry",
+      "address": "0x8004baa17c55a88189ae136b182e5fda19de9b63",
+      "category": "registry",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    },
+    {
+      "label": "ERC-8004 ValidationRegistry",
+      "address": "0x8004cc8439f36fd5f9f049d9ff86523df6daab58",
+      "category": "registry",
+      "sourceUrl": "https://docs.arc.io/arc/references/contract-addresses.md",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30"
+    }
+  ]
+}

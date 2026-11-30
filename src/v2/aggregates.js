@@ -59,11 +59,11 @@ async function applyDailyAggregates(store, limit) {
       };
       for (const g of fromGroups) {
         if (toGroups.includes(g)) { bump(g, null); continue; } // transfer inside one group is not a flow
-        bump(g, "outRaw", "outCount"); groupActive.add(`${g}|${day}|${r.from_addr}`);
+        bump(g, "outRaw", "outCount"); groupActive.add(`${g}|${day}|${r.to_addr}`); // interacting address = the outside counterparty
       }
       for (const g of toGroups) {
         if (fromGroups.includes(g)) continue;
-        bump(g, "inRaw", "inCount"); groupActive.add(`${g}|${day}|${r.to_addr}`);
+        bump(g, "inRaw", "inCount"); groupActive.add(`${g}|${day}|${r.from_addr}`);
       }
     }
   }

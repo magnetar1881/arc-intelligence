@@ -43,7 +43,7 @@ class V2Runtime {
   async startAdaptive() {
     const cfg = this.config;
     this.store = await Store.open(cfg.db.path, { whaleThresholdUnits: cfg.scanner.whaleThreshold });
-    this.attachRegistry && this.attachRegistry(this.store);
+    await require("./registry").activateRegistry(this.store, cfg, this.log);
     const rpc = createRpc({ url: this.env.RPC_URL, timeoutMs: cfg.scanner.rpcTimeoutMs });
     this.scanner = new AdaptiveScanner({ rpc, store: this.store, config: cfg, log: this.log, diskFreeBytes: () => freeBytes(path.dirname(cfg.db.path)) });
     this.scanner.start();
