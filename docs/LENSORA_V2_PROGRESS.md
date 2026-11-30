@@ -15,8 +15,8 @@ Status legend: `done` implemented and tested, `partial` implemented but not full
 
 | Phase | Scope | Status |
 |---|---|---|
-| P0 | Progress doc, Arc semantics, repo inspection | in progress |
-| P1 | Config, SQLite wrapper, additive migrations, canonical transfers, atomic store | todo |
+| P0 | Progress doc, Arc semantics, repo inspection | done |
+| P1 | Config, SQLite wrapper, additive migrations, canonical transfers, atomic store | done (14 tests) |
 | P2 | Adaptive scanner (checkpoint, backoff, adaptive batch, timestamps) | todo |
 | P3 | Mode wiring (legacy/shadow/adaptive), shadow report, legacy compat, retention, disk guard | todo |
 | P4 | Developer API v2, caching, rate limiting, health, OpenAPI | todo |
