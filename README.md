@@ -40,6 +40,62 @@ node src/app.js
 
 ---
 
+## Lensora V2: stablecoin and security intelligence for Arc
+
+**What it is.** Lensora is a read-only analytics product for USDC and EURC activity on Arc mainnet (chain ID 5042). It indexes transfers, explains observed activity with its coverage and limits, and exposes the same data through a documented API. It is built for Arc users, developers and reviewers who want evidence-based answers instead of guesses.
+
+**What it is not.** It does not hold or move funds, does not sign for you, gives no financial advice, does not show balances, profit, TVL or liquidity as facts, cannot detect every attack, does not identify wallet owners, and does not trace hidden or shielded transfers. It makes no claims about partnerships, endorsements, customers or adoption.
+
+| Page | Purpose |
+|---|---|
+| Overview `/` | Existing dashboard plus a live coverage and freshness strip |
+| Whale Radar `/whale-radar` | USDC/EURC transfers of 100,000+ units, one row per wallet side, exact amounts |
+| Capital Flows `/capital-flows` | UTC-day gross transfers, mint and burn separate, verified protocol groups |
+| Wallet Intelligence `/wallet-intelligence` | Indexed activity of one address and its Wallet Activity Score (not a balance) |
+| Protocols `/protocols` | Verified protocol addresses (official sources only) and observed activity |
+| Sentinel `/sentinel` | Evidence-linked security alerts, verified incident records, explicit limitations |
+| Watch `/watch` | Up to 20 wallets, personal thresholds, cursor-based polling, history in your browser |
+| Developer API `/developers` | Read-only `/api/v2`, OpenAPI at `/api/v2/openapi.json` |
+| Methodology `/methodology` | What is covered, how scores and severities work, what is not claimed |
+
+Swap, Peach quote, Bridge, Send and Daily are unchanged and remain available as tools.
+
+### Coverage and methodology (summary)
+- Whale threshold stays **100,000** units. USDC and EURC are never summed. Amounts are exact decimals.
+- Arc logs native USDC at 18 decimals and ERC-20 calls also at 6 decimals; Lensora counts a transfer once. Zero-value, self transfers, gas and block rewards emit no USDC transfer log and are not counted.
+- Coverage starts at the indexer start block and is reported by `/api/v2/coverage`. Health is one of healthy, catching up, degraded, paused, stale, unavailable, and is never "healthy" while a block range is missing.
+- Sentinel keeps severity (Critical, High, Medium, Informational, Unknown) and confidence (confirmed, high, medium, low) separate, uses deterministic rules, and shows verified facts apart from inference. Security feeds from outside are disabled until Arc support, terms and access are verified (`docs/SECURITY_SOURCES.md`); no incident is shipped or invented.
+- Details: `docs/METHODOLOGY.md`, `docs/ARCHITECTURE.md`, `docs/COMPATIBILITY.md`.
+
+### Architecture
+```
+Arc RPC -> adaptive scanner -> canonical transfers -> one SQLite transaction -> aggregates
+                                         |                                         |
+                       Sentinel / signals / retention                    read-only /api/v2 -> pages, Ask Arc
+```
+
+### API quick start
+```bash
+curl "https://lensora.xyz/api/v2/whales?limit=5&asset=USDC"
+curl "https://lensora.xyz/api/v2/coverage"
+```
+Responses carry `meta.generatedAt`, pagination uses cursors, errors use `{"error":{"code","message"}}`, rate limits are in `RateLimit-*` headers. Full list: `/developers`.
+
+### Modes and activation
+`SCANNER_MODE=legacy` (default) behaves as before. `shadow` compares an isolated adaptive scanner with the legacy one. `adaptive` makes the adaptive scanner the single writer. Nothing activates automatically. Step-by-step deployment, WAL-aware backup, activation and rollback: `docs/DEPLOYMENT.md`. All variables: `.env.example`.
+
+### Development and tests
+```bash
+npm install
+cp .env.example .env            # set RPC_URL
+node src/app.js                 # legacy mode; V2 pages and API are served too
+node --test test/*.test.js      # all automated tests (offline; temporary databases only)
+npm run v2:migrate -- --dry     # list pending additive migrations
+npm run v2:benchmark            # offline benchmark, see docs/BENCHMARKS.md
+npm run rpc:diagnostics         # read-only RPC capacity analysis (public RPC, bounded requests)
+```
+Operational requirements: Node.js 20+ (18.15 minimum), a writable `data/` directory, at least 5 GiB free disk when running adaptive mode, and one RPC endpoint that allows `eth_getLogs`.
+
 ## Roadmap
 
 ### Near Term

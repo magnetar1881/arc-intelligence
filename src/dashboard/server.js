@@ -1283,7 +1283,11 @@ app.get("/api/stats/visitors", (req, res) => {
     })
   ];
   Promise.all(queries)
-    .then(([daily, weekly, monthly]) => res.json({ daily, weekly, monthly }))
+    .then(([daily, weekly, monthly]) => res.json({
+      daily, weekly, monthly,
+      unit: "distinct IP addresses seen in page views",
+      note: "Approximate. An IP address is not a verified unique person: shared networks merge people and mobile networks split them. See /api/v2/usage/summary for anonymous session counts."
+    }))
     .catch(err => res.status(500).json({ error: err.message }));
 });
 

@@ -14,3 +14,4 @@ data/*.db*
 # generated RPC diagnostic reports (may contain operational details)
 rpc-diagnostics-report*.json
 data/shadow-report*.json
+benchmark-report*.json

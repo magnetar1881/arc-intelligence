@@ -77,7 +77,7 @@ class SignalEngine {
     const hour = 3600;
     const row = await this.store.db.get("SELECT tx_hash, log_index, asset_raw, to_addr, from_addr, block_timestamp FROM v2_whales WHERE kind = 'TRANSFER' AND asset = ? AND to_addr = ? AND block_timestamp BETWEEN ? AND ? ORDER BY block_timestamp LIMIT 1", [other, t.from, t.blockTimestamp - hour, t.blockTimestamp + hour]);
     if (!row) return null;
-    return { fingerprint: `pc:${t.txHash}:${row.tx_hash}`, rule: "paired_cross_asset_activity", asset: `${t.asset}/${other}`, windowMin: 60, confidence: "low",
+    return { fingerprint: `pc:${t.from}:${row.tx_hash}:${t.asset}` /* one signal per receipt, not per outgoing transfer */, rule: "paired_cross_asset_activity", asset: `${t.asset}/${other}`, windowMin: 60, confidence: "low",
       summary: `${short(t.from)} sent ${units(t.asset, t.assetRaw)} ${t.asset} and received at least ${this.cfg.scanner.whaleThreshold.toLocaleString("en-US")} ${other} within one hour (separate transfers).`,
       evidence: [{ txHash: t.txHash, asset: t.asset, direction: "OUT", wallet: t.from }, { txHash: row.tx_hash, asset: other, direction: "IN", wallet: t.from }],
       limitations: ["These are two separate transfers. Lensora does not confirm a swap or conversion.", "The counterparties and prices are unknown."] };
