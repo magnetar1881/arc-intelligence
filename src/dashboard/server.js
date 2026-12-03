@@ -55,8 +55,14 @@ app.use((req, res, next) => {
     ].join("; ")
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
   next();
 });
+
+// Server errors reach clients as short codes only; details are logged with URLs redacted.
+const { sanitizeErrorBodies, errorHandler } = require("../v2/safe-errors");
+app.use(sanitizeErrorBodies());
 
 // Static dosyalar
 app.use(express.static(path.join(__dirname, "../../public")));
@@ -1376,6 +1382,8 @@ app.get("/api/indexed", (req, res) => {
     }
   );
 });
+
+app.use(errorHandler());
 
 app.listen(PORT, () => {
   console.log(`🌐 Dashboard: http://localhost:${PORT}`);

@@ -99,7 +99,7 @@ function loadConfig(env = process.env) {
       sentinel: bool("SENTINEL_ENABLED", false),
       protocolIntel: bool("PROTOCOL_INTEL_ENABLED", false),
       externalSecuritySources: bool("EXTERNAL_SECURITY_SOURCES_ENABLED", false),
-      notifications: bool("NOTIFICATIONS_ENABLED", false),
+      notifications: bool("NOTIFICATIONS_ENABLED", false), // reserved: nothing reads this flag, there is no server-side delivery
       ai: bool("V2_AI_ENABLED", false),
     },
     api: {

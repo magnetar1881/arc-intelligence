@@ -36,3 +36,13 @@ test("an empty environment is also safe, and .env.example contains no secret val
     assert.ok(!/gsk_|ghp_|sk-[A-Za-z0-9]{20}/.test(v), `${k} looks like a credential`);
   }
 });
+
+test("NOTIFICATIONS_ENABLED is documented as inactive and nothing reads it", () => {
+  const fs2 = require("fs"), path2 = require("path");
+  const walk = (d) => fs2.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path2.join(d, e.name)) : [path2.join(d, e.name)]));
+  const consumers = walk(path2.join(ROOT, "src")).filter((f) => f.endsWith(".js") && !f.endsWith("config.js") && /features\??\.notifications|NOTIFICATIONS_ENABLED/.test(fs2.readFileSync(f, "utf8")));
+  assert.deepEqual(consumers.map((f) => path2.relative(ROOT, f)), [], "if code reads the flag, update docs/WATCH_AND_NOTIFICATIONS.md, .env.example and README");
+  assert.match(example, /RESERVED, currently has NO effect/);
+  assert.match(fs2.readFileSync(path2.join(ROOT, "docs/WATCH_AND_NOTIFICATIONS.md"), "utf8"), /inactive.{0,4}: no code reads it/);
+  assert.match(fs2.readFileSync(path2.join(ROOT, "README.md"), "utf8"), /no webhooks, Web Push or email/);
+});

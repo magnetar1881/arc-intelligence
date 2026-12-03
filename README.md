@@ -54,7 +54,7 @@ node src/app.js
 | Wallet Intelligence `/wallet-intelligence` | Indexed activity of one address and its Wallet Activity Score (not a balance) |
 | Protocols `/protocols` | Verified protocol addresses (official sources only) and observed activity |
 | Sentinel `/sentinel` | Evidence-linked security alerts, verified incident records, explicit limitations |
-| Watch `/watch` | Up to 20 wallets, personal thresholds, cursor-based polling, history in your browser |
+| Watch `/watch` | Up to 20 wallets, personal thresholds, cursor-based polling, history in your browser. Alerts appear only while the page is open: there are no webhooks, Web Push or email (`docs/WATCH_AND_NOTIFICATIONS.md`) |
 | Developer API `/developers` | Read-only `/api/v2`, OpenAPI at `/api/v2/openapi.json` |
 | Methodology `/methodology` | What is covered, how scores and severities work, what is not claimed |
 

@@ -124,6 +124,12 @@ class V2Runtime {
     if (this.store) {
       try { base.disk = await growthSinceBaseline(this.store, this.config.db.path, this.config); } catch (_) { /* optional */ }
     }
+    if (this.sentinel && this.store) {
+      let sources = [];
+      try { sources = (await this.store.db.all("SELECT id, enabled, status, last_success AS lastSuccess, updated_at AS updatedAt FROM v2_sec_sources ORDER BY id")).map((r) => ({ id: r.id, enabled: !!r.enabled, status: r.status, lastSuccess: r.lastSuccess, updatedAt: r.updatedAt })); } catch (_) { /* optional */ }
+      base.sentinel = { ...this.sentinel.stats, incidentAddresses: this.sentinel.index.size, sources };
+    } else base.sentinel = null;
+    base.signals = this.signals ? this.signals.stats || null : null;
     base.maintenance = this.maintenance;
     base.shadowReport = this.shadowReport ? { endedAt: this.shadowReport.endedAt } : null;
     return base;

@@ -85,6 +85,22 @@ test("security headers keep the connect-src needed by Circle, LI.FI and the Arc 
   assert.ok(m[0].includes("https://api.circle.com"));
 });
 
+test("secure headers are present on pages and APIs", async () => {
+  for (const p of ["/", "/swap", "/send", "/whale-radar", "/api/whales", "/api/v2/health"]) {
+    const h = (await get(p)).headers;
+    assert.equal(h.get("x-content-type-options"), "nosniff", p);
+    assert.equal(h.get("referrer-policy"), "strict-origin-when-cross-origin", p);
+    assert.equal(h.get("x-frame-options"), "SAMEORIGIN", p);
+    assert.ok(h.get("content-security-policy"), p);
+  }
+});
+
+test("unknown API routes and malformed JSON do not leak internals", async () => {
+  const bad = await get("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: "{not json" });
+  assert.ok([400, 413].includes(bad.status), `status ${bad.status}`);
+  assert.ok(!/SyntaxError|at .*\.js|node_modules|\/home\//.test(text(bad)), "no stack trace or path in the body");
+});
+
 test("the V2 API is mounted, read-only and honest in legacy mode", async () => {
   const cov = JSON.parse(text(await get("/api/v2/coverage")));
   assert.match(JSON.stringify(cov), /unavailable|legacy|not enabled/i);
