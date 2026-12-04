@@ -39,7 +39,13 @@ class Sentinel {
   boundaryOf(address) { return this.boundary.get(address) || null; }
   protocolOf(address) { return this.protocols.get(address) || null; }
 
-  attach() { this.store.onFinalized((rows) => this.onFinalized(rows)); }
+  // Durable consumer: only rows touching a known incident address are queued, and the cursor advances only after success.
+  attach() {
+    this.store.consumers.register("sentinel", {
+      interested: (t) => t.kind === "TRANSFER" && (this.index.has(t.from) || this.index.has(t.to)),
+      handle: (rows) => this.onFinalized(rows),
+    });
+  }
 
   // Called with every batch of finalized canonical transfers. Independent of the whale threshold.
   async onFinalized(rows) {
@@ -54,7 +60,7 @@ class Sentinel {
           if (r.created) { created += 1; this.stats.alertsCreated += 1; }
         }
       }
-    } catch (e) { this.stats.lastError = e.message; this.log.error(`Sentinel evaluation failed: ${e.message}`); }
+    } catch (e) { this.stats.lastError = e.message; this.log.error(`Sentinel evaluation failed: ${e.message}`); throw e; } // the durable consumer retries
     return created;
   }
 }

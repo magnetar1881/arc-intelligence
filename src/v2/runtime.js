@@ -59,6 +59,7 @@ class V2Runtime {
     this.scanner.start();
     this.timers.push(setInterval(() => this.runMaintenance().catch((e) => { this.maintenance.lastError = e.message; }), 10 * 60 * 1000));
     this.timers.push(setInterval(() => this.sampleMetrics().catch(() => {}), 60 * 1000));
+    this.timers.push(setInterval(() => this.store.consumers.run().catch(() => {}), 30 * 1000)); // retries failed consumers with their own backoff
     for (const t of this.timers) t.unref && t.unref();
     this.log.log(`V2: adaptive scanner started (poll ${cfg.scanner.pollMs} ms, batch ${cfg.scanner.batchInitial}..${cfg.scanner.batchMax})`);
   }
@@ -81,9 +82,10 @@ class V2Runtime {
     if (!this.store) return;
     const result = await runRetention(this.store, this.config);
     await passiveCheckpoint(this.store);
+    const queueCleaned = await this.store.consumers.cleanup();
     try { await new (require("./usage").Usage)({ store: this.store, salt: this.config.usage.salt }).prune(); } catch (_) { /* usage pruning is best effort */ }
     this.maintenance.lastRetention = Date.now();
-    this.maintenance.lastRetentionResult = result;
+    this.maintenance.lastRetentionResult = { ...result, queueCleaned };
   }
 
   async sampleMetrics() {
@@ -130,6 +132,7 @@ class V2Runtime {
       base.sentinel = { ...this.sentinel.stats, incidentAddresses: this.sentinel.index.size, sources };
     } else base.sentinel = null;
     base.signals = this.signals ? this.signals.stats || null : null;
+    if (this.store) { try { base.consumers = await this.store.consumers.status(); } catch (_) { base.consumers = null; } }
     base.maintenance = this.maintenance;
     base.shadowReport = this.shadowReport ? { endedAt: this.shadowReport.endedAt } : null;
     return base;

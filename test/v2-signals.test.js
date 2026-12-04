@@ -102,12 +102,17 @@ test("first-seen receiver is suppressed until coverage is older than 24 hours an
   } finally { await h.cleanup(); }
 });
 
-test("evaluation per batch is bounded", async () => {
+test("evaluation per handler call is bounded, and nothing beyond the bound is dropped", async () => {
   const { h, eng } = await setup();
   try {
+    const calls = [];
+    const original = eng.onFinalized.bind(eng);
+    eng.onFinalized = async (rows) => { calls.push(rows.length); return original(rows); };
     const logs = Array.from({ length: 230 }, (_, i) => big({ from: A, to: addr(0x7000 + i), block: 100, index: i, tx: 1000 + i }));
     await ingest(h.store, logs);
-    assert.ok((await h.store.db.get("SELECT COUNT(*) n FROM v2_signals WHERE rule = 'large_transfer_observed'")).n <= 200);
+    await h.store.consumers.run({ force: true });
+    assert.ok(calls.length >= 2 && calls.every((n) => n <= 200), `each call is bounded: ${calls.join(",")}`);
+    assert.equal((await h.store.db.get("SELECT COUNT(*) n FROM v2_signals WHERE rule = 'large_transfer_observed'")).n, 230, "all 230 transfers were evaluated (the old engine silently dropped 30)");
     assert.ok(eng.stats.created > 0);
   } finally { await h.cleanup(); }
 });

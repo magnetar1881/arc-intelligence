@@ -9,6 +9,11 @@ async function runRetention(store, cfg, now = Date.now()) {
   const db = store.db;
   const out = { rawDeleted: 0, metricsDeleted: 0, activeDeleted: 0, groupActiveDeleted: 0, summaries: 0 };
   const rawCutoff = now - cfg.retention.rawDays * DAY_MS;
+  // Rows a durable consumer (Sentinel, signals) has not processed yet are never deleted. A consumer that is stuck can pin raw rows for
+  // at most twice the raw retention period; after that the entry is counted as expired by the consumer instead of filling the disk.
+  const maxPin = 2 * cfg.retention.rawDays * DAY_MS;
+  out.pinnedAtBlock = store.consumers ? await store.consumers.floorBlock(maxPin) : null;
+  const pinSince = store.consumers ? store.consumers.pinSince(maxPin) : 0;
 
   // 1. Ordinary raw transfers: only rows already aggregated, never rows touching a security address.
   const raw = await db.run(
@@ -17,8 +22,12 @@ async function runRetention(store, cfg, now = Date.now()) {
        WHERE indexed_at < ? AND agg_state = 1
          AND from_addr NOT IN (SELECT address FROM v2_sec_addresses)
          AND to_addr NOT IN (SELECT address FROM v2_sec_addresses)
+         AND NOT EXISTS (SELECT 1 FROM v2_consume_queue q
+                         WHERE q.block_number = v2_transfers.block_number AND q.tx_hash = v2_transfers.tx_hash AND q.log_index = v2_transfers.log_index
+                           AND q.chain_id = v2_transfers.chain_id AND q.queued_at >= ?
+                           AND EXISTS (SELECT 1 FROM v2_consumers c WHERE (q.mask & c.bit) != 0 AND q.seq > c.cursor_seq))
        LIMIT ?)`,
-    [rawCutoff, cfg.retention.batchRows]
+    [rawCutoff, pinSince, cfg.retention.batchRows]
   );
   out.rawDeleted = raw.changes;
 

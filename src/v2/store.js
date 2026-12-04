@@ -7,6 +7,7 @@ const { Db } = require("./sqlite");
 const { migrate } = require("./migrations");
 const { thresholdRaw, addRaw } = require("./amounts");
 const { applyDailyAggregates } = require("./aggregates");
+const { ConsumerHub } = require("./consumers");
 
 const INSERT_TRANSFER = `INSERT OR IGNORE INTO v2_transfers
   (chain_id, tx_hash, log_index, block_number, block_hash, from_addr, to_addr, token_address, emitter, asset,
@@ -23,6 +24,7 @@ class Store {
     this.whaleThreshold = { USDC: thresholdRaw("USDC", whaleThresholdUnits), EURC: thresholdRaw("EURC", whaleThresholdUnits) };
     this.groupResolver = () => [];
     this.finalizeHooks = [];
+    this.consumers = new ConsumerHub(this); // durable downstream processing (Sentinel, signals)
   }
 
   static async open(path, opts = {}) {
@@ -193,8 +195,10 @@ class Store {
   async applyAggregates(limit = 2000) {
     const rows = await applyDailyAggregates(this, limit);
     for (const hook of this.finalizeHooks) {
-      try { await hook(rows); } catch (e) { /* hooks must never break ingestion */ }
+      try { await hook(rows); } catch (e) { /* non-critical hooks (cache invalidation) must never break ingestion */ }
     }
+    // Durable consumers: failures are recorded in v2_consumers and retried; they never break ingestion.
+    if (rows.length) { try { await this.consumers.run(); } catch (e) { /* recorded by the hub */ } }
     return rows.length;
   }
 }

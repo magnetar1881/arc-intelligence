@@ -155,6 +155,26 @@ const MIGRATIONS = [
          PRIMARY KEY (day, sid, feature)) WITHOUT ROWID`,
     ],
   },
+  {
+    id: 5,
+    name: "durable downstream consumers (review R8)",
+    statements: [
+      // One row per finalized transfer that at least one consumer wants. seq is the replay order and the cursor space.
+      `CREATE TABLE IF NOT EXISTS v2_consume_queue (
+         seq INTEGER PRIMARY KEY AUTOINCREMENT, chain_id INTEGER NOT NULL, tx_hash TEXT NOT NULL, log_index INTEGER NOT NULL,
+         block_number INTEGER NOT NULL, mask INTEGER NOT NULL, queued_at INTEGER NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS v2_idx_queue_block ON v2_consume_queue(block_number)`,
+      // Every consumer has its own durable cursor, failure state and counters.
+      `CREATE TABLE IF NOT EXISTS v2_consumers (
+         name TEXT PRIMARY KEY, bit INTEGER NOT NULL, cursor_seq INTEGER NOT NULL DEFAULT 0, processed INTEGER NOT NULL DEFAULT 0,
+         expired INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0, consecutive_failures INTEGER NOT NULL DEFAULT 0,
+         last_ok_at INTEGER, last_error TEXT, last_error_at INTEGER) WITHOUT ROWID`,
+      // A row that fails repeatedly is moved here WITH its payload, so nothing is lost and the consumer is not blocked forever.
+      `CREATE TABLE IF NOT EXISTS v2_consume_dead (
+         id INTEGER PRIMARY KEY AUTOINCREMENT, consumer TEXT NOT NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL,
+         error TEXT NOT NULL, attempts INTEGER NOT NULL, dead_at INTEGER NOT NULL)`,
+    ],
+  },
 ];
 
 async function migrate(db) {

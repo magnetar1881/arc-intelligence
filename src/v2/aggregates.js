@@ -10,6 +10,14 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 
 function utcDay(ts) { return new Date(ts * 1000).toISOString().slice(0, 10); }
 
+// Canonical transfer object handed to downstream consumers (same shape the aggregation hooks always received).
+function rowToTransfer(r) {
+  const raw = BigInt(r.raw_amount);
+  const assetRaw = r.decimals === 6 && r.asset === "USDC" ? raw * 10n ** 12n : raw;
+  return { chainId: r.chain_id, txHash: r.tx_hash, logIndex: r.log_index, blockNumber: r.block_number, from: r.from_addr, to: r.to_addr, asset: r.asset, assetRaw,
+    kind: r.kind, blockTimestamp: r.block_timestamp, day: utcDay(r.block_timestamp), provenance: r.provenance };
+}
+
 // Selection, computation, writes and the agg_state flip all happen in ONE transaction holding the write lock,
 // so two concurrent callers can never aggregate the same row twice (the second one sees agg_state = 1).
 async function applyDailyAggregates(store, limit) {
@@ -36,8 +44,7 @@ async function applyInTx(store, tx, limit) {
     const assetRaw = r.decimals === 6 && r.asset === "USDC" ? raw * 10n ** 12n : raw;
     const day = utcDay(r.block_timestamp);
     const large = assetRaw >= LARGE[r.asset];
-    const t = { chainId: r.chain_id, txHash: r.tx_hash, logIndex: r.log_index, blockNumber: r.block_number,
-      from: r.from_addr, to: r.to_addr, asset: r.asset, assetRaw, kind: r.kind, blockTimestamp: r.block_timestamp, day, provenance: r.provenance };
+    const t = rowToTransfer(r);
     finalized.push(t);
 
     const mk = `${day}|${r.asset}|${r.kind}`;
@@ -101,8 +108,10 @@ async function applyInTx(store, tx, limit) {
       const res = await tx.run("UPDATE v2_transfers SET agg_state = 1 WHERE chain_id=? AND tx_hash=? AND log_index=? AND agg_state = 0", [r.chain_id, r.tx_hash, r.log_index]);
       if (res.changes !== 1) throw new Error(`aggregation integrity: row ${r.tx_hash}:${r.log_index} was not pending (rolled back)`);
     }
+    // Same transaction: a row is finalized if and only if every interested consumer has a durable queue entry for it.
+    if (store.consumers) for (const t of finalized) await store.consumers.enqueue(tx, t);
   }
   return finalized;
 }
 
-module.exports = { applyDailyAggregates, utcDay };
+module.exports = { applyDailyAggregates, utcDay, rowToTransfer };

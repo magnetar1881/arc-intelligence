@@ -12,7 +12,12 @@ const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 class SignalEngine {
   constructor({ store, cfg, log = console, now = Date.now }) { this.store = store; this.cfg = cfg; this.log = log; this.now = now; this.stats = { created: 0, lastError: null }; }
-  attach() { this.store.onFinalized((rows) => this.onFinalized(rows)); }
+  attach() {
+    this.store.consumers.register("signals", {
+      interested: (t) => t.kind === "TRANSFER" && t.assetRaw >= this.min(t.asset),
+      handle: (rows) => this.onFinalized(rows),
+    });
+  }
 
   min(asset) { return thresholdRaw(asset, this.cfg.scanner.whaleThreshold); }
 
@@ -36,7 +41,7 @@ class SignalEngine {
         const c = await this.concentrated(asset, Math.max(...big.filter((t) => t.asset === asset).map((t) => t.blockTimestamp)));
         if (c) await this.emit(c);
       }
-    } catch (e) { this.stats.lastError = e.message; this.log.error(`signals failed: ${e.message}`); }
+    } catch (e) { this.stats.lastError = e.message; this.log.error(`signals failed: ${e.message}`); throw e; } // the durable consumer retries
   }
 
   largeTransfer(t) {
