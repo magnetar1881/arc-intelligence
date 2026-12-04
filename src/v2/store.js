@@ -172,6 +172,30 @@ class Store {
     return rows.map((r) => r.block_number);
   }
 
+  // ---- chain timestamps of committed segment boundaries (day completeness evidence) ------------------
+  async pendingBoundaryBlocks(limit) {
+    const rows = await this.db.all("SELECT start_block s, end_block e FROM v2_range_ledger ORDER BY start_block");
+    const need = [];
+    for (const r of rows) {
+      for (const b of r.s === r.e ? [r.s] : [r.s, r.e]) {
+        if (need.length >= limit) return need;
+        if (!(await this.db.get("SELECT 1 x FROM v2_ledger_ts WHERE block_number = ?", [b]))) need.push(b);
+      }
+    }
+    return need;
+  }
+
+  async setLedgerTimestamps(map) {
+    await this.db.transaction(async (tx) => { for (const [b, ts] of map) await tx.run("INSERT OR REPLACE INTO v2_ledger_ts (block_number, ts) VALUES (?, ?)", [b, ts]); });
+  }
+
+  // Rows that are stored but not yet part of the aggregates: waiting for a chain timestamp, or waiting to be aggregated.
+  async pendingStats() {
+    const r = await this.db.get(`SELECT COALESCE(SUM(block_timestamp IS NULL), 0) awaitingTimestamp, COALESCE(SUM(block_timestamp IS NOT NULL), 0) awaitingAggregation, MIN(block_number) oldestPendingBlock
+                                 FROM v2_transfers WHERE agg_state = 0`);
+    return { awaitingTimestamp: r.awaitingTimestamp, awaitingAggregation: r.awaitingAggregation, oldestPendingBlock: r.oldestPendingBlock };
+  }
+
   // Block hashes seen in logs, used to cross-check the hashes returned with block timestamps.
   async knownBlockHashes(blocks) {
     const out = new Map();

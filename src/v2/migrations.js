@@ -175,6 +175,15 @@ const MIGRATIONS = [
          error TEXT NOT NULL, attempts INTEGER NOT NULL, dead_at INTEGER NOT NULL)`,
     ],
   },
+  {
+    id: 6,
+    name: "chain timestamps of committed range boundaries (review R2)",
+    statements: [
+      // A UTC day is only complete when a contiguous committed segment provably spans it. That needs the chain timestamp of
+      // the first and last block of every committed segment (never an ingestion time). One small row per boundary block.
+      `CREATE TABLE IF NOT EXISTS v2_ledger_ts (block_number INTEGER PRIMARY KEY, ts INTEGER NOT NULL)`,
+    ],
+  },
 ];
 
 async function migrate(db) {

@@ -26,7 +26,7 @@
   <h2>Verified protocol and label groups</h2>
   <div class="filters"><label>Group <select id="group"><option value="">Select…</option></select></label></div>
   <div class="card"><div class="tbl-wrap"><table><thead><tr><th>UTC day</th><th>Asset</th><th>Observed inflow</th><th>Observed outflow</th><th>Net observed</th><th>Interacting addresses</th></tr></thead><tbody id="grows"></tbody></table></div><div id="gstatus"><div class="state">Choose a group above. Groups contain only addresses from official sources; transfers inside one group are excluded.</div></div></div>
-  <p class="note">Days marked <em>partial</em> are today's UTC day or the first day of coverage and are not compared. Active addresses are counted within Lensora's indexed coverage.</p>
+  <p class="note">A day is <em>complete</em> only when indexed blocks provably span the whole UTC day. <em>Partial</em> days (today, the first day of coverage, a day split by downtime or a missing range, or a day with pending data) show lower bounds and are never compared. <em>No data</em> means nothing was indexed for that day: it is not zero activity. Active addresses are counted within Lensora's indexed coverage.</p>
 </main>
 <script src="/v2.js"></script>
 <script>
@@ -58,10 +58,16 @@
       if (!r.ok) { L.state(status, "error", L.errText(r)); return; }
       var d = r.body.data || [];
       if (!d.length) { L.state(status, "empty", "No daily data yet. Daily figures appear after the indexer has resolved block timestamps."); return; }
+      // Unknown is not zero: a day without evidence shows "no data" and a partially covered day is marked as a lower bound.
+      var num = function (v) { return v == null ? "no data" : String(v); };
+      var amt = function (v) { return v == null ? "no data" : L.fmtAmt(v); };
+      var pair = function (b) { return b.count == null ? "no data" : b.count + " / " + L.fmtAmt(b.volume); };
+      var label = { complete: "complete", partial: "partial (lower bound)", missing: "no data" };
       d.slice().reverse().forEach(function (x) {
-        rows.appendChild(E("tr", {}, [E("td", { class: "mono", text: x.day }), E("td", { text: x.asset }), E("td", { class: "mono", text: String(x.transfers.count) }), E("td", { class: "mono", text: L.fmtAmt(x.transfers.volume) }),
-          E("td", { class: "mono", text: String(x.largeTransfers) }), E("td", { class: "mono", text: x.mint.count + " / " + L.fmtAmt(x.mint.volume) }), E("td", { class: "mono", text: x.burn.count + " / " + L.fmtAmt(x.burn.volume) }),
-          E("td", { class: "mono", text: x.activeAddresses == null ? "n/a" : String(x.activeAddresses) }), E("td", {}, [E("span", { class: "tag", text: x.complete ? "complete" : "partial" })])]));
+        rows.appendChild(E("tr", {}, [E("td", { class: "mono", text: x.day }), E("td", { text: x.asset }), E("td", { class: "mono", text: num(x.transfers.count) }), E("td", { class: "mono", text: amt(x.transfers.volume) }),
+          E("td", { class: "mono", text: num(x.largeTransfers) }), E("td", { class: "mono", text: pair(x.mint) }), E("td", { class: "mono", text: pair(x.burn) }),
+          E("td", { class: "mono", text: x.activeAddresses == null ? "n/a" : String(x.activeAddresses) }),
+          E("td", {}, [E("span", { class: "tag", title: x.coverageReason || (x.activity === "none_observed" ? "complete day, no transfers observed" : ""), text: label[x.status] || x.status })])]));
       });
     });
   }

@@ -31,7 +31,7 @@ function deterministicSummary(ctx) {
   lines.push(t.length ? `- ${t.length} recent transfers of 100,000 units or more (latest: ${t[0].amount} ${t[0].asset}, ${t[0].direction}).` : "- No transfers of 100,000 units or more are indexed yet.");
   lines.push("Calculated metrics");
   const flows = ctx.calculatedMetrics.dailyFlowsUtc;
-  if (flows.length) for (const d of flows.slice(-2)) lines.push(`- ${d.day} ${d.asset}: ${d.transfers.count} transfers, ${d.transfers.volume} ${d.asset}${d.complete ? "" : " (day incomplete)"}.`);
+  if (flows.length) for (const d of flows.slice(-2)) lines.push(d.transfers.count === null ? `- ${d.day} ${d.asset}: no indexed data for this day (this is not zero activity).` : `- ${d.day} ${d.asset}: ${d.transfers.count} transfers, ${d.transfers.volume} ${d.asset}${d.complete ? "" : " (day incomplete, lower bound)"}.`);
   else lines.push("- No daily flow data is indexed yet.");
   lines.push("Security", ctx.security.verifiedIncidents ? `- ${ctx.security.verifiedIncidents} verified incident record(s); ${ctx.security.activeAlerts.length} active alert(s).` : "- No verified security incidents are registered; no incident is claimed.");
   lines.push("Unknown", `- ${ctx.unknown.join(", ")}.`, "Coverage", ctx.coverage ? `- State: ${ctx.coverage.state}; indexing starts at block ${ctx.coverage.coverageStartBlock}.` : "- Coverage information is unavailable.", ...ctx.limitations.map((l) => `- ${l}`));

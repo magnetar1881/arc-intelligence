@@ -27,7 +27,7 @@ async function buildContext(store, cfg, { coverage = null } = {}) {
   const protocols = await store.db.all("SELECT name FROM v2_protocols WHERE active = 1 AND verification_status = 'verified' ORDER BY name LIMIT 10").catch(() => []);
   const ctx = {
     observedFacts: { recentLargeTransfers: whales.data.slice(0, 5).map((r) => ({ asset: r.asset, amount: r.amount, direction: r.direction, txHash: r.txHash, timestamp: r.timestamp })) },
-    calculatedMetrics: { dailyFlowsUtc: flows.data.slice(-6).map((d) => ({ day: d.day, asset: d.asset, transfers: d.transfers, mint: d.mint, burn: d.burn, complete: d.complete })) },
+    calculatedMetrics: { dailyFlowsUtc: flows.data.slice(-6).map((d) => ({ day: d.day, asset: d.asset, transfers: d.transfers, mint: d.mint, burn: d.burn, complete: d.complete, status: d.status })) },
     security: { verifiedIncidents: inc.n, activeAlerts: alerts.map((a) => ({ severity: a.severity, confidence: a.confidence, rule: a.rule, explanation: untrusted(a.explanation, 240) })) },
     verifiedProtocols: protocols.map((p) => untrusted(p.name, 60)),
     coverage: coverage ? { state: coverage.state, coverageStartBlock: coverage.coverageStartBlock, lagBlocks: coverage.lagBlocks } : null,

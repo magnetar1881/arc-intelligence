@@ -149,8 +149,10 @@ class AdaptiveScanner {
   async resolveTimestamps() {
     for (let pass = 0; pass < 3; pass++) {
       const pending = await this.store.pendingTimestampBlocks(this.cfg.timestampBatch);
-      if (!pending.length) break;
-      const need = pending.filter((b) => !this.tsCache.has(b));
+      const boundary = await this.store.pendingBoundaryBlocks(this.cfg.timestampBatch); // segment ends: evidence for day completeness
+      const wanted = [...new Set([...pending, ...boundary])];
+      if (!wanted.length) break;
+      const need = wanted.filter((b) => !this.tsCache.has(b));
       if (need.length) {
         try {
           const blocks = await this.rpc.getBlocks(need);
@@ -166,9 +168,11 @@ class AdaptiveScanner {
         } catch (e) { this.log.error && this.log.error(`scanner: timestamp lookup failed, will retry (${e.kind || "error"})`); break; }
       }
       const known = new Map(pending.filter((b) => this.tsCache.has(b)).map((b) => [b, this.tsCache.get(b)]));
-      if (!known.size) break; // timestamps stay unknown (not guessed) until they can be resolved
-      await this.store.setBlockTimestamps(known);
-      if (pending.length < this.cfg.timestampBatch) break;
+      const knownBoundary = new Map(boundary.filter((b) => this.tsCache.has(b)).map((b) => [b, this.tsCache.get(b)]));
+      if (!known.size && !knownBoundary.size) break; // timestamps stay unknown (not guessed) until they can be resolved
+      if (known.size) await this.store.setBlockTimestamps(known);
+      if (knownBoundary.size) await this.store.setLedgerTimestamps(knownBoundary);
+      if (pending.length < this.cfg.timestampBatch && boundary.length < this.cfg.timestampBatch) break;
     }
   }
 
@@ -192,6 +196,11 @@ class AdaptiveScanner {
   async recordAccepted(v) {
     const t = this.now();
     await this.store.db.run("INSERT INTO v2_scanner_gaps (start_block,end_block,reason,status,first_seen,last_seen) VALUES (?,?,?,'accepted',?,?)", [v.block, v.block, `accepted integrity exception: ${v.reason}${v.detail ? ` (${v.detail})` : ""}`.slice(0, 200), t, t]);
+    try { // the chain timestamp of that block pins the exception to its own UTC day (otherwise coverage stays conservative)
+      const m = await this.rpc.getBlocks([v.block]);
+      const problems = validateBlocks(m, { nowSec: Math.floor(this.now() / 1000) });
+      if (!problems.length && m.has(v.block)) await this.store.setLedgerTimestamps(new Map([[v.block, m.get(v.block).timestamp]]));
+    } catch (_) { /* unresolved: the exception then makes every day that may contain it incomplete */ }
   }
 
   sleep(ms) { return this.sleepImpl(ms); }

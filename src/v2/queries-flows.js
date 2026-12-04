@@ -1,81 +1,106 @@
 "use strict";
-// Capital Flow Intelligence (spec section 14). UTC day buckets, USDC and EURC kept separate.
+// Capital Flow Intelligence (spec section 14, review finding R2). UTC day buckets, USDC and EURC kept separate.
 // Gross transfer activity, mint, burn, group (protocol / labeled) flows are different things and are never merged.
-// Mint and burn are not interpreted as cross-chain flows; ordinary internal transfers are not capital entering or leaving Arc.
+//
+// Every day carries an explicit status derived from evidence (see day-coverage.js):
+//   complete : the committed block segments provably span the whole UTC day and nothing for it is pending.
+//   partial  : the day is partly covered or has pending work. Counts are lower bounds and are not comparable.
+//   missing  : nothing indexed covers the day. Counts are null (unknown), never 0.
+// A complete day without transfers is reported as zero activity ("none_observed"), which is different from missing data.
 
 const { ASSET_DECIMALS, formatUnits } = require("./amounts");
+const { dayCoverage } = require("./day-coverage");
 
+const ASSETS = ["USDC", "EURC"];
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const shiftDay = (day, delta) => dayOf(Date.parse(day + "T00:00:00Z") + delta * 86400000);
 
-async function activeCounts(store, days) {
+async function activeCounts(store, from) {
   const out = new Map();
-  const sum = await store.db.all(`SELECT day, asset, active_count FROM v2_daily_active_summary WHERE day >= ?`, [days[0]]);
+  const sum = await store.db.all(`SELECT day, asset, active_count FROM v2_daily_active_summary WHERE day >= ?`, [from]);
   for (const r of sum) out.set(`${r.day}|${r.asset}`, r.active_count);
-  const live = await store.db.all(`SELECT day, asset, COUNT(*) n FROM v2_daily_active WHERE day >= ? GROUP BY day, asset`, [days[0]]);
+  const live = await store.db.all(`SELECT day, asset, COUNT(*) n FROM v2_daily_active WHERE day >= ? GROUP BY day, asset`, [from]);
   for (const r of live) out.set(`${r.day}|${r.asset}`, r.n);
   return out;
 }
 
+const emptyBucket = () => ({ count: null, volume: null, volumeRaw: null });
+const zeroBucket = () => ({ count: 0, volume: "0", volumeRaw: "0" });
+const bucket = (count, raw, decimals) => ({ count, volume: formatUnits(raw, decimals), volumeRaw: String(raw) });
+
 async function dailyFlows(store, { days = 14, asset = null, now = Date.now() } = {}) {
   const today = dayOf(now);
   const from = shiftDay(today, -(days - 1));
+  const list = Array.from({ length: days }, (_, i) => shiftDay(from, i));
+  const coverage = await dayCoverage(store, list);
   const rows = await store.db.all(
     `SELECT day, asset, kind, transfer_count, volume_raw, large_count FROM v2_daily_metrics WHERE day >= ? ${asset ? "AND asset = ?" : ""} ORDER BY day`, asset ? [from, asset] : [from]);
-  const first = await store.db.get("SELECT MIN(day) d FROM v2_daily_metrics");
-  const active = await activeCounts(store, [from]);
-  const byKey = new Map();
-  for (const r of rows) {
-    const k = `${r.day}|${r.asset}`;
-    if (!byKey.has(k)) byKey.set(k, { day: r.day, asset: r.asset, transfers: { count: 0, volume: "0" }, mint: { count: 0, volume: "0" }, burn: { count: 0, volume: "0" }, largeTransfers: 0 });
-    const e = byKey.get(k);
-    const d = ASSET_DECIMALS[r.asset];
-    const v = formatUnits(r.volume_raw, d);
-    if (r.kind === "TRANSFER") { e.transfers = { count: r.transfer_count, volume: v }; e.largeTransfers = r.large_count; }
-    else if (r.kind === "MINT") e.mint = { count: r.transfer_count, volume: v };
-    else if (r.kind === "BURN") e.burn = { count: r.transfer_count, volume: v };
+  const active = await activeCounts(store, from);
+  const byKey = new Map(rows.map((r) => [`${r.day}|${r.asset}|${r.kind}`, r]));
+  const data = [];
+  for (const day of list) {
+    const cov = coverage.get(day);
+    for (const a of asset ? [asset] : ASSETS) {
+      const dec = ASSET_DECIMALS[a];
+      const t = byKey.get(`${day}|${a}|TRANSFER`), m = byKey.get(`${day}|${a}|MINT`), b = byKey.get(`${day}|${a}|BURN`);
+      const observed = Boolean(t || m || b);
+      let status, activity, transfers, mint, burn, largeTransfers, activeAddresses;
+      if (cov.complete) {
+        status = "complete"; activity = observed ? "observed" : "none_observed"; // a complete day without rows is a real zero
+        transfers = t ? bucket(t.transfer_count, t.volume_raw, dec) : zeroBucket(); mint = m ? bucket(m.transfer_count, m.volume_raw, dec) : zeroBucket(); burn = b ? bucket(b.transfer_count, b.volume_raw, dec) : zeroBucket();
+        largeTransfers = t ? t.large_count : 0; activeAddresses = active.has(`${day}|${a}`) ? active.get(`${day}|${a}`) : 0;
+      } else if (observed || cov.reason !== "no_coverage") {
+        status = "partial"; activity = observed ? "observed_partial" : "unknown"; // lower bounds only
+        transfers = t ? bucket(t.transfer_count, t.volume_raw, dec) : emptyBucket(); mint = m ? bucket(m.transfer_count, m.volume_raw, dec) : emptyBucket(); burn = b ? bucket(b.transfer_count, b.volume_raw, dec) : emptyBucket();
+        largeTransfers = t ? t.large_count : null; activeAddresses = active.has(`${day}|${a}`) ? active.get(`${day}|${a}`) : null;
+      } else {
+        status = "missing"; activity = "unknown"; transfers = emptyBucket(); mint = emptyBucket(); burn = emptyBucket(); largeTransfers = null; activeAddresses = null;
+      }
+      data.push({ day, asset: a, status, complete: status === "complete", coverageReason: cov.reason, activity, transfers, mint, burn, largeTransfers, activeAddresses });
+    }
   }
-  const data = [...byKey.values()].map((e) => ({
-    ...e, activeAddresses: active.has(`${e.day}|${e.asset}`) ? active.get(`${e.day}|${e.asset}`) : null,
-    complete: e.day < today && first && e.day > first.d, // today and the first indexed day are partial
-  }));
-  return { data, meta: { timezone: "UTC", firstIndexedDay: first ? first.d : null, note: "Gross transfer activity counts each transfer once. Mint and burn are separate and are not cross-chain flows." } };
+  return { data, meta: { timezone: "UTC", note: "Gross transfer activity counts each transfer once. Mint and burn are separate and are not cross-chain flows. A day is complete only when indexed blocks provably span it; missing days have null counts, not zero." } };
 }
 
-// Exact decimal string -> BigInt micro units (6 decimals, extra fractional digits truncated). No floating point.
-function toMicro(str) {
-  const [w, f = ""] = String(str).split(".");
-  return BigInt(w) * 1000000n + BigInt((f + "000000").slice(0, 6));
+// Exact percentage change in tenths of a percent using integers only (BigInt amounts never pass through a float).
+function pctExact(cur, prev) {
+  cur = BigInt(cur); prev = BigInt(prev);
+  if (prev <= 0n) return null;
+  const num = (cur - prev) * 1000n;
+  let q = num / prev; const r = num % prev;
+  if (2n * (r < 0n ? -r : r) >= prev) q += num < 0n ? -1n : 1n;
+  return Number(q) / 10;
 }
 
 function sumDays(data, asset, dayList) {
-  let count = 0, micro = 0n, complete = true;
+  let count = 0, raw = 0n, complete = true;
   for (const day of dayList) {
     const row = data.find((r) => r.day === day && r.asset === asset);
     if (!row || !row.complete) complete = false;
-    if (row) { count += row.transfers.count; micro += toMicro(row.transfers.volume); }
+    if (row && row.transfers.count !== null) { count += row.transfers.count; raw += BigInt(row.transfers.volumeRaw); }
   }
-  return { count, volume: formatUnits(micro.toString(), 6), volumeUnits: Number(micro) / 1e6, complete };
+  return { count, raw, volume: formatUnits(raw.toString(), ASSET_DECIMALS[asset]), complete };
 }
 
-const pct = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
-
-// UTC-day based comparisons: yesterday vs the day before, last 7 complete days vs the 7 before. Only complete days are compared.
+// UTC-day based comparisons: yesterday vs the day before, last 7 days vs the 7 before. A change is reported only when
+// BOTH compared periods are complete; otherwise comparable is false and no percentage exists.
 async function flowSummary(store, { now = Date.now() } = {}) {
   const { data } = await dailyFlows(store, { days: 16, now });
   const today = dayOf(now);
   const out = {};
-  for (const asset of ["USDC", "EURC"]) {
+  for (const asset of ASSETS) {
     const y = shiftDay(today, -1), y2 = shiftDay(today, -2);
     const d1 = sumDays(data, asset, [y]), d0 = sumDays(data, asset, [y2]);
     const w1 = sumDays(data, asset, Array.from({ length: 7 }, (_, i) => shiftDay(today, -1 - i)));
     const w0 = sumDays(data, asset, Array.from({ length: 7 }, (_, i) => shiftDay(today, -8 - i)));
-    out[asset] = {
-      day: { latestCompleteDay: y, count: d1.count, volume: d1.volume, previousCount: d0.count, previousVolume: d0.volume, comparable: d1.complete && d0.complete, countChangePct: d1.complete && d0.complete ? pct(d1.count, d0.count) : null, volumeChangePct: d1.complete && d0.complete ? pct(d1.volumeUnits, d0.volumeUnits) : null },
-      week: { count: w1.count, volume: w1.volume, previousCount: w0.count, previousVolume: w0.volume, comparable: w1.complete && w0.complete, countChangePct: w1.complete && w0.complete ? pct(w1.count, w0.count) : null, volumeChangePct: w1.complete && w0.complete ? pct(w1.volumeUnits, w0.volumeUnits) : null },
+    const block = (a, b) => {
+      const comparable = a.complete && b.complete;
+      return { count: a.count, volume: a.volume, volumeRaw: a.raw.toString(), previousCount: b.count, previousVolume: b.volume, previousVolumeRaw: b.raw.toString(), periodComplete: a.complete, previousPeriodComplete: b.complete, comparable,
+        countChangePct: comparable ? pctExact(a.count, b.count) : null, volumeChangePct: comparable ? pctExact(a.raw, b.raw) : null };
     };
+    out[asset] = { day: { latestCompleteDay: y, ...block(d1, d0) }, week: block(w1, w0) };
   }
-  return { data: out, meta: { timezone: "UTC", basis: "UTC calendar days; only fully indexed days are compared, otherwise comparable is false and no change is reported" } };
+  return { data: out, meta: { timezone: "UTC", basis: "UTC calendar days; a period is compared only when every day in it is complete, otherwise comparable is false and no change is reported" } };
 }
 
 // Protocol-level or labeled group flows. net = incoming - outgoing for the group, internal transfers are excluded.
@@ -86,11 +111,21 @@ async function groupFlows(store, { group, days = 14, now = Date.now() }) {
     `SELECT day, active_count n FROM v2_group_active_summary WHERE group_key = ? AND day >= ?
      UNION ALL SELECT day, COUNT(*) FROM v2_group_active WHERE group_key = ? AND day >= ? GROUP BY day`, [group, from, group, from]);
   const act = new Map(active.map((r) => [r.day, r.n]));
+  const coverage = await dayCoverage(store, [...new Set(rows.map((r) => r.day))]);
   return rows.map((r) => {
     const d = ASSET_DECIMALS[r.asset];
-    return { day: r.day, asset: r.asset, incoming: { amount: formatUnits(r.in_raw, d), count: r.in_count }, outgoing: { amount: formatUnits(r.out_raw, d), count: r.out_count },
-      netObservedFlow: formatUnits((BigInt(r.in_raw) - BigInt(r.out_raw)).toString(), d), largeMovements: r.large_count, internalTransfersExcluded: r.internal_count, uniqueInteractingAddresses: act.has(r.day) ? act.get(r.day) : null };
+    const cov = coverage.get(r.day);
+    return { day: r.day, asset: r.asset, complete: cov.complete, status: cov.complete ? "complete" : "partial", coverageReason: cov.reason,
+      incoming: { amount: formatUnits(r.in_raw, d), count: r.in_count }, outgoing: { amount: formatUnits(r.out_raw, d), count: r.out_count },
+      netObservedFlow: formatUnits((BigInt(r.in_raw) - BigInt(r.out_raw)).toString(), d), largeMovements: r.large_count, internalTransfersExcluded: r.internal_count,
+      uniqueInteractingAddresses: act.has(r.day) ? act.get(r.day) : null };
   });
 }
 
-module.exports = { toMicro, dailyFlows, flowSummary, groupFlows, dayOf, shiftDay };
+// Kept for older callers; display-only and lossy (6 decimals). Aggregates never use it.
+function toMicro(str) {
+  const [w, f = ""] = String(str).split(".");
+  return BigInt(w) * 1000000n + BigInt((f + "000000").slice(0, 6));
+}
+
+module.exports = { toMicro, pctExact, dailyFlows, flowSummary, groupFlows, dayOf, shiftDay };
