@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { bootApi } = require("./helpers/api-harness");
 const { importIncidents } = require("../src/v2/security/incidents");
 const { Sentinel } = require("../src/v2/security/sentinel");
-const { SCAN_CAP } = require("../src/v2/watch");
+const SCAN_CAP = 500; // the scan budget of the previous design; the scenario below must keep working far beyond it
 const { addr, U18, U6, rawLog, canonicalOf } = require("./helpers/v2-fixtures");
 
 const W = addr(0xaa01), X = addr(0xbb02), Y = addr(0xcc03);

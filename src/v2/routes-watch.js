@@ -7,7 +7,7 @@ const H = require("./http");
 const { watchEvents, securityEventsFor } = require("./watch");
 
 const docs = [
-  { method: "post", path: "/watch/events", tag: "Watch", summary: "Incremental, cursor-based events for up to 20 watched wallets (IN and OUT kept distinct, personal thresholds, optional verified security events).", params: [] },
+  { method: "post", path: "/watch/events", tag: "Watch", summary: "Incremental, cursor-based events for up to 20 watched wallets. Event-level cursor (block, log index, transaction, side) so IN and OUT of one transfer are both delivered, whatever the page size. 409 cursor_expired when retention deleted the data behind the cursor.", params: [] },
 ];
 
 function register(router, ctx) {
@@ -28,6 +28,12 @@ function register(router, ctx) {
     const cursor = H.decodeCursor(b.cursor, { b: "number", l: "number", t: "string" });
     const store = await ctx.needStore();
     const r = await watchEvents(store, { wallets: wallets.map((w) => w.toLowerCase()), assets, minUnits, direction, cursor, sinceMinutes, limit });
+    if (r.invalid) throw H.bad("cursor is invalid");
+    if (r.expired) {
+      // Never pretend nothing was missed: the cursor points into raw data that retention has already deleted.
+      throw new H.ApiError(409, "cursor_expired", "The cursor points to events that are no longer retained. Restart from resumeCursor; events in between cannot be delivered.",
+        { reason: r.reason, oldestAvailableBlock: r.oldestAvailableBlock, resumeCursor: H.encodeCursor(r.resumeCursor) });
+    }
     const body = { events: r.events, cursor: H.encodeCursor(r.nextCursor), hasMore: r.hasMore };
     if (b.includeSecurity) {
       if (!cfg.features.sentinel) body.security = { enabled: false, events: [] };

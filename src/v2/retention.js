@@ -15,10 +15,10 @@ async function runRetention(store, cfg, now = Date.now()) {
   out.pinnedAtBlock = store.consumers ? await store.consumers.floorBlock(maxPin) : null;
   const pinSince = store.consumers ? store.consumers.pinSince(maxPin) : 0;
 
-  // 1. Ordinary raw transfers: only rows already aggregated, never rows touching a security address.
-  const raw = await db.run(
-    `DELETE FROM v2_transfers WHERE (chain_id, tx_hash, log_index) IN (
-       SELECT chain_id, tx_hash, log_index FROM v2_transfers
+  // 1. Ordinary raw transfers: only rows already aggregated, never rows touching a security address, never rows a durable
+  //    consumer still has to process. The highest deleted block is recorded so that cursor based readers (the Watch API) can
+  //    tell explicitly that their cursor points into data that no longer exists.
+  const candidates = `SELECT chain_id, tx_hash, log_index, block_number FROM v2_transfers
        WHERE indexed_at < ? AND agg_state = 1
          AND from_addr NOT IN (SELECT address FROM v2_sec_addresses)
          AND to_addr NOT IN (SELECT address FROM v2_sec_addresses)
@@ -26,10 +26,18 @@ async function runRetention(store, cfg, now = Date.now()) {
                          WHERE q.block_number = v2_transfers.block_number AND q.tx_hash = v2_transfers.tx_hash AND q.log_index = v2_transfers.log_index
                            AND q.chain_id = v2_transfers.chain_id AND q.queued_at >= ?
                            AND EXISTS (SELECT 1 FROM v2_consumers c WHERE (q.mask & c.bit) != 0 AND q.seq > c.cursor_seq))
-       LIMIT ?)`,
-    [rawCutoff, pinSince, cfg.retention.batchRows]
-  );
-  out.rawDeleted = raw.changes;
+       LIMIT ?`;
+  const params = [rawCutoff, pinSince, cfg.retention.batchRows];
+  out.rawDeleted = await db.transaction(async (tx) => {
+    const top = await tx.get(`SELECT MAX(block_number) b FROM (${candidates})`, params);
+    if (!top || top.b === null || top.b === undefined) return 0;
+    const del = await tx.run(`DELETE FROM v2_transfers WHERE (chain_id, tx_hash, log_index) IN (SELECT chain_id, tx_hash, log_index FROM (${candidates}))`, params);
+    if (del.changes > 0) {
+      const prev = Number((await tx.get("SELECT v FROM v2_meta WHERE k = 'raw_deleted_through_block'") || { v: -1 }).v);
+      await store.setMeta("raw_deleted_through_block", Math.max(prev, top.b), tx);
+    }
+    return del.changes;
+  });
 
   // 2. Operational metrics.
   const metricsCutoff = Math.floor((now - cfg.retention.metricsDays * DAY_MS) / 1000);

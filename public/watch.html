@@ -65,7 +65,15 @@
     var cur = load(CK, null); if (cur) body.cursor = cur; else body.sinceMinutes = 60;
     L.api("/watch/events", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
       busy = false;
-      if (!r.ok) { if (r.status === 503) msg("Indexed data is not available yet; watch will start when it is."); return; }
+      if (!r.ok) {
+        if (r.status === 503) msg("Indexed data is not available yet; watch will start when it is.");
+        else if (r.status === 409 && r.body && r.body.error && r.body.error.code === "cursor_expired") {
+          // The page was closed for longer than raw data is retained. Say so, then continue from the present.
+          var det = r.body.error.details || {}; save(CK, det.resumeCursor || null);
+          msg("You were away for longer than activity is retained, so some events could not be delivered. Watching continues from now.");
+        }
+        return;
+      }
       var d = r.body.data, hist = load(HK, []), seen = {}; hist.forEach(function (e) { seen[e.eventId] = 1; });
       d.events.forEach(function (e) {
         if (seen[e.eventId]) return;
