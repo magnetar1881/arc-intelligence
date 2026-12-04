@@ -105,8 +105,9 @@ test("per-day active address sets are summarised before they are dropped", async
     const cfg = loadConfig({ RETENTION_ACTIVE_DAYS: "35" });
     const r = await runRetention(store, cfg);
     assert.equal(r.activeDeleted, 2);
-    const sum = await store.db.get("SELECT active_count FROM v2_daily_active_summary WHERE day='2020-01-01' AND asset='USDC'");
-    assert.equal(sum.active_count, 2);
+    const seal = await store.db.get("SELECT active_count, exact FROM v2_active_seals WHERE day='2020-01-01' AND asset='USDC'");
+    assert.equal(seal.active_count, 2);
+    assert.equal(seal.exact, 0, "no committed block segment proves that day was fully indexed, so its count is only a lower bound");
     assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_daily_active WHERE day='2999-01-01'")).n, 1);
   } finally { await store.close(); t.cleanup(); }
 });

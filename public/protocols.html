@@ -31,7 +31,7 @@
       detail.appendChild(E("h2", { text: p.name + " · last " + d.window.days + " UTC days" }));
       var g = E("div", { class: "grid" });
       ["USDC", "EURC"].forEach(function (a) { var t = d.totals[a]; g.appendChild(E("div", { class: "stat" }, [E("span", { text: a + " observed in / out" }), E("b", { text: L.fmtAmt(t.incoming.amount) + " / " + L.fmtAmt(t.outgoing.amount) }), E("div", { class: "note", text: t.incoming.count + " in, " + t.outgoing.count + " out, net observed " + L.fmtAmt(t.netObservedFlow) + " (transfers inside the protocol excluded)" })])); });
-      g.appendChild(E("div", { class: "stat" }, [E("span", { text: "Interacting addresses" }), E("b", { text: String(d.uniqueInteractingAddresses.count) }), E("div", { class: "note", text: "outside counterparties, " + d.uniqueInteractingAddresses.scope })]));
+      g.appendChild(E("div", { class: "stat" }, [E("span", { text: "Interacting addresses" }), E("b", { text: d.uniqueInteractingAddresses.count == null ? "not available" : String(d.uniqueInteractingAddresses.count) + (d.uniqueInteractingAddresses.exact ? "" : " (lower bound)") }), E("div", { class: "note", text: d.uniqueInteractingAddresses.count == null ? d.uniqueInteractingAddresses.reason : "outside counterparties, " + d.uniqueInteractingAddresses.scope + (d.uniqueInteractingAddresses.note ? ". " + d.uniqueInteractingAddresses.note : "") })]));
       detail.appendChild(g);
       detail.appendChild(E("h2", { text: "Registered addresses (official sources)" }));
       var tb = E("tbody");

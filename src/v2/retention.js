@@ -3,6 +3,8 @@
 // tables, whale evidence, security evidence, aggregates or the range ledger (the ledger is what keeps
 // deleted raw rows from ever being counted again).
 
+const { dayCoverage } = require("./day-coverage");
+
 const DAY_MS = 86400000;
 
 async function runRetention(store, cfg, now = Date.now()) {
@@ -47,25 +49,46 @@ async function runRetention(store, cfg, now = Date.now()) {
   );
   out.metricsDeleted = m.changes;
 
-  // 3. Per-day active address sets: keep a permanent count, then drop the raw set.
+  // 3. Per-day active address sets: SEAL the distinct count, then prune the set. Both steps are crash safe and resumable.
+  //    - sealing is one atomic transaction per (day, asset) / (group, day): the count and its exactness are written together;
+  //    - the seal is authoritative: queries never read a partially pruned set, so a half-finished prune cannot change a reported number;
+  //    - only sealed sets are pruned, in bounded batches, so a crash between the two steps just means the next run continues.
+  //    exact = 1 only when the day was provably complete at sealing time (see day-coverage.js); otherwise the count is a lower bound.
   const activeDay = new Date(now - cfg.retention.activeDays * DAY_MS).toISOString().slice(0, 10);
   const today = new Date(now).toISOString().slice(0, 10);
+  out.sealed = 0;
   if (activeDay < today) {
-    const s = await db.run(
-      `INSERT OR IGNORE INTO v2_daily_active_summary (day, asset, active_count)
-       SELECT day, asset, COUNT(*) FROM v2_daily_active WHERE day < ? GROUP BY day, asset`, [activeDay]);
-    const gs = await db.run(
-      `INSERT OR IGNORE INTO v2_group_active_summary (group_key, day, active_count)
-       SELECT group_key, day, COUNT(*) FROM v2_group_active WHERE day < ? GROUP BY group_key, day`, [activeDay]);
-    out.summaries = s.changes + gs.changes;
-    const a = await db.run(
-      `DELETE FROM v2_daily_active WHERE (day, asset, address) IN (SELECT day, asset, address FROM v2_daily_active WHERE day < ? LIMIT ?)`,
-      [activeDay, cfg.retention.batchRows]);
-    out.activeDeleted = a.changes;
-    const g = await db.run(
-      `DELETE FROM v2_group_active WHERE (group_key, day, address) IN (SELECT group_key, day, address FROM v2_group_active WHERE day < ? LIMIT ?)`,
-      [activeDay, cfg.retention.batchRows]);
-    out.groupActiveDeleted = g.changes;
+    const pairs = await db.all(
+      `SELECT DISTINCT day, asset FROM v2_daily_active a WHERE day < ? AND NOT EXISTS (SELECT 1 FROM v2_active_seals s WHERE s.day = a.day AND s.asset = a.asset) ORDER BY day LIMIT 20`, [activeDay]);
+    if (pairs.length) {
+      const cover = await dayCoverage(store, [...new Set(pairs.map((r) => r.day))]);
+      for (const r of pairs) {
+        await db.transaction(async (tx) => {
+          const n = (await tx.get("SELECT COUNT(*) n FROM v2_daily_active WHERE day = ? AND asset = ?", [r.day, r.asset])).n;
+          const res = await tx.run("INSERT OR IGNORE INTO v2_active_seals (day, asset, active_count, exact, late_rows, sealed_at) VALUES (?,?,?,?,0,?)", [r.day, r.asset, n, cover.get(r.day).complete ? 1 : 0, now]);
+          out.sealed += res.changes;
+        });
+      }
+    }
+    const gpairs = await db.all(
+      `SELECT DISTINCT group_key, day FROM v2_group_active a WHERE day < ? AND NOT EXISTS (SELECT 1 FROM v2_group_active_seals s WHERE s.group_key = a.group_key AND s.day = a.day) ORDER BY day LIMIT 20`, [activeDay]);
+    if (gpairs.length) {
+      const cover = await dayCoverage(store, [...new Set(gpairs.map((r) => r.day))]);
+      for (const r of gpairs) {
+        await db.transaction(async (tx) => {
+          const n = (await tx.get("SELECT COUNT(*) n FROM v2_group_active WHERE group_key = ? AND day = ?", [r.group_key, r.day])).n;
+          const res = await tx.run("INSERT OR IGNORE INTO v2_group_active_seals (group_key, day, active_count, exact, late_rows, sealed_at) VALUES (?,?,?,?,0,?)", [r.group_key, r.day, n, cover.get(r.day).complete ? 1 : 0, now]);
+          out.sealed += res.changes;
+        });
+      }
+    }
+    out.summaries = out.sealed;
+    out.activeDeleted = (await db.run(
+      `DELETE FROM v2_daily_active WHERE (day, asset, address) IN (
+         SELECT a.day, a.asset, a.address FROM v2_daily_active a JOIN v2_active_seals s ON s.day = a.day AND s.asset = a.asset LIMIT ?)`, [cfg.retention.batchRows])).changes;
+    out.groupActiveDeleted = (await db.run(
+      `DELETE FROM v2_group_active WHERE (group_key, day, address) IN (
+         SELECT a.group_key, a.day, a.address FROM v2_group_active a JOIN v2_group_active_seals s ON s.group_key = a.group_key AND s.day = a.day LIMIT ?)`, [cfg.retention.batchRows])).changes;
   }
   return out;
 }

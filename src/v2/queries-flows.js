@@ -15,12 +15,15 @@ const ASSETS = ["USDC", "EURC"];
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const shiftDay = (day, delta) => dayOf(Date.parse(day + "T00:00:00Z") + delta * 86400000);
 
+// Sealed counts are authoritative. A live address set is only read for a day that is not sealed, so a partially pruned set can
+// never override a complete count. A sealed day that later received backfilled data is reported with exact = false.
 async function activeCounts(store, from) {
   const out = new Map();
-  const sum = await store.db.all(`SELECT day, asset, active_count FROM v2_daily_active_summary WHERE day >= ?`, [from]);
-  for (const r of sum) out.set(`${r.day}|${r.asset}`, r.active_count);
-  const live = await store.db.all(`SELECT day, asset, COUNT(*) n FROM v2_daily_active WHERE day >= ? GROUP BY day, asset`, [from]);
-  for (const r of live) out.set(`${r.day}|${r.asset}`, r.n);
+  for (const r of await store.db.all("SELECT day, asset, active_count, exact FROM v2_active_seals WHERE day >= ?", [from])) out.set(`${r.day}|${r.asset}`, { count: r.active_count, exact: Boolean(r.exact), sealed: true });
+  for (const r of await store.db.all("SELECT day, asset, COUNT(*) n FROM v2_daily_active WHERE day >= ? GROUP BY day, asset", [from])) {
+    const k = `${r.day}|${r.asset}`;
+    if (!out.has(k)) out.set(k, { count: r.n, exact: true, sealed: false });
+  }
   return out;
 }
 
@@ -44,19 +47,21 @@ async function dailyFlows(store, { days = 14, asset = null, now = Date.now() } =
       const dec = ASSET_DECIMALS[a];
       const t = byKey.get(`${day}|${a}|TRANSFER`), m = byKey.get(`${day}|${a}|MINT`), b = byKey.get(`${day}|${a}|BURN`);
       const observed = Boolean(t || m || b);
-      let status, activity, transfers, mint, burn, largeTransfers, activeAddresses;
+      let status, activity, transfers, mint, burn, largeTransfers, activeAddresses, activeExact;
       if (cov.complete) {
         status = "complete"; activity = observed ? "observed" : "none_observed"; // a complete day without rows is a real zero
         transfers = t ? bucket(t.transfer_count, t.volume_raw, dec) : zeroBucket(); mint = m ? bucket(m.transfer_count, m.volume_raw, dec) : zeroBucket(); burn = b ? bucket(b.transfer_count, b.volume_raw, dec) : zeroBucket();
-        largeTransfers = t ? t.large_count : 0; activeAddresses = active.has(`${day}|${a}`) ? active.get(`${day}|${a}`) : 0;
+        largeTransfers = t ? t.large_count : 0;
+        const act = active.get(`${day}|${a}`); activeAddresses = act ? act.count : 0; activeExact = act ? act.exact : true;
       } else if (observed || cov.reason !== "no_coverage") {
         status = "partial"; activity = observed ? "observed_partial" : "unknown"; // lower bounds only
         transfers = t ? bucket(t.transfer_count, t.volume_raw, dec) : emptyBucket(); mint = m ? bucket(m.transfer_count, m.volume_raw, dec) : emptyBucket(); burn = b ? bucket(b.transfer_count, b.volume_raw, dec) : emptyBucket();
-        largeTransfers = t ? t.large_count : null; activeAddresses = active.has(`${day}|${a}`) ? active.get(`${day}|${a}`) : null;
+        largeTransfers = t ? t.large_count : null;
+        const act = active.get(`${day}|${a}`); activeAddresses = act ? act.count : null; activeExact = false; // a partial day only has lower bounds
       } else {
-        status = "missing"; activity = "unknown"; transfers = emptyBucket(); mint = emptyBucket(); burn = emptyBucket(); largeTransfers = null; activeAddresses = null;
+        status = "missing"; activity = "unknown"; transfers = emptyBucket(); mint = emptyBucket(); burn = emptyBucket(); largeTransfers = null; activeAddresses = null; activeExact = false;
       }
-      data.push({ day, asset: a, status, complete: status === "complete", coverageReason: cov.reason, activity, transfers, mint, burn, largeTransfers, activeAddresses });
+      data.push({ day, asset: a, status, complete: status === "complete", coverageReason: cov.reason, activity, transfers, mint, burn, largeTransfers, activeAddresses, activeAddressesExact: activeExact });
     }
   }
   return { data, meta: { timezone: "UTC", note: "Gross transfer activity counts each transfer once. Mint and burn are separate and are not cross-chain flows. A day is complete only when indexed blocks provably span it; missing days have null counts, not zero." } };
@@ -107,10 +112,9 @@ async function flowSummary(store, { now = Date.now() } = {}) {
 async function groupFlows(store, { group, days = 14, now = Date.now() }) {
   const from = shiftDay(dayOf(now), -(days - 1));
   const rows = await store.db.all("SELECT * FROM v2_group_daily WHERE group_key = ? AND day >= ? ORDER BY day", [group, from]);
-  const active = await store.db.all(
-    `SELECT day, active_count n FROM v2_group_active_summary WHERE group_key = ? AND day >= ?
-     UNION ALL SELECT day, COUNT(*) FROM v2_group_active WHERE group_key = ? AND day >= ? GROUP BY day`, [group, from, group, from]);
-  const act = new Map(active.map((r) => [r.day, r.n]));
+  const act = new Map();
+  for (const r of await store.db.all("SELECT day, active_count n, exact FROM v2_group_active_seals WHERE group_key = ? AND day >= ?", [group, from])) act.set(r.day, { n: r.n, exact: Boolean(r.exact) });
+  for (const r of await store.db.all("SELECT day, COUNT(*) n FROM v2_group_active WHERE group_key = ? AND day >= ? GROUP BY day", [group, from])) if (!act.has(r.day)) act.set(r.day, { n: r.n, exact: true });
   const coverage = await dayCoverage(store, [...new Set(rows.map((r) => r.day))]);
   return rows.map((r) => {
     const d = ASSET_DECIMALS[r.asset];
@@ -118,7 +122,7 @@ async function groupFlows(store, { group, days = 14, now = Date.now() }) {
     return { day: r.day, asset: r.asset, complete: cov.complete, status: cov.complete ? "complete" : "partial", coverageReason: cov.reason,
       incoming: { amount: formatUnits(r.in_raw, d), count: r.in_count }, outgoing: { amount: formatUnits(r.out_raw, d), count: r.out_count },
       netObservedFlow: formatUnits((BigInt(r.in_raw) - BigInt(r.out_raw)).toString(), d), largeMovements: r.large_count, internalTransfersExcluded: r.internal_count,
-      uniqueInteractingAddresses: act.has(r.day) ? act.get(r.day) : null };
+      uniqueInteractingAddresses: act.has(r.day) ? act.get(r.day).n : null, uniqueInteractingAddressesExact: act.has(r.day) ? act.get(r.day).exact && cov.complete : false };
   });
 }
 

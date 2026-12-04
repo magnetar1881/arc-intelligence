@@ -4,6 +4,7 @@
 
 const { ASSET_DECIMALS, formatUnits } = require("./amounts");
 const { groupFlows, dayOf, shiftDay } = require("./queries-flows");
+const { dayCoverage } = require("./day-coverage");
 
 const LIMITS = Object.freeze([
   "Covers only the contract addresses listed in the registry; activity through other contracts of the same protocol is not included.",
@@ -37,13 +38,23 @@ async function protocolProfile(store, id, { days = 14, now = Date.now() } = {}) 
     void sum;
   }
   const from = shiftDay(dayOf(now), -(days - 1));
-  const uniq = await store.db.get("SELECT COUNT(DISTINCT address) n FROM v2_group_active WHERE group_key = ? AND day >= ?", [`protocol:${id}`, from]);
+  // A distinct count over several days needs the address SETS. Days whose sets were already compacted into a sealed count cannot be
+  // merged exactly, so in that case no cross-day number is reported (never a silent undercount).
+  const sealedDays = (await store.db.get("SELECT COUNT(*) n FROM v2_group_active_seals WHERE group_key = ? AND day >= ?", [`protocol:${id}`, from])).n;
+  const windowDays = Array.from({ length: days }, (_, i) => shiftDay(from, i));
+  const windowComplete = [...(await dayCoverage(store, windowDays)).values()].every((v) => v.complete);
+  let uniqueInteracting;
+  if (sealedDays > 0) uniqueInteracting = { count: null, exact: false, scope: "window", reason: "address sets of some days were already compacted into per-day counts; distinct addresses cannot be merged exactly across days. See each day's uniqueInteractingAddresses." };
+  else {
+    const uniq = await store.db.get("SELECT COUNT(DISTINCT address) n FROM v2_group_active WHERE group_key = ? AND day >= ?", [`protocol:${id}`, from]);
+    uniqueInteracting = { count: uniq.n, exact: windowComplete, scope: "window", note: windowComplete ? undefined : "a lower bound: the window includes days that are not fully indexed (today, or days with gaps)" };
+  }
   const alerts = await store.db.all("SELECT id, category, severity, confidence, rule, detected_at, explanation FROM v2_sec_alerts WHERE protocol_id = ? AND status = 'active' ORDER BY detected_at DESC LIMIT 10", [id]);
   return {
     protocol: { id: p.id, name: p.name, category: p.category, website: p.website, docsUrl: p.docs_url, verificationStatus: p.verification_status, verifiedAt: p.verified_at, active: Boolean(p.active) },
     registeredAddresses: addresses.map((a) => ({ address: a.address, role: a.role, sourceUrl: a.source_url, verificationStatus: a.verification_status, verifiedAt: a.verified_at })),
-    window: { days, timezone: "UTC", note: "The first indexed day and the current day are partial." },
-    totals, daily, uniqueInteractingAddresses: { count: uniq.n, scope: "retained window of per-day address sets" },
+    window: { days, timezone: "UTC", complete: windowComplete, note: "A day is complete only when indexed blocks provably span it; today, the first day of coverage and days with gaps are partial." },
+    totals, daily, uniqueInteractingAddresses: uniqueInteracting,
     securityAlerts: alerts.map((a) => ({ id: a.id, category: a.category, severity: a.severity, confidence: a.confidence, rule: a.rule, detectedAt: new Date(a.detected_at).toISOString(), explanation: a.explanation })),
     coverage: { coverageNote: p.coverage_note, limitations: LIMITS },
   };

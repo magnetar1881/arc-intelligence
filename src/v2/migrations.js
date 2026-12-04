@@ -6,6 +6,7 @@
 const ALLOWED = [
   /^CREATE TABLE IF NOT EXISTS v2_[a-z0-9_]+\b/i,
   /^CREATE (UNIQUE )?INDEX IF NOT EXISTS v2_[a-z0-9_]+ ON v2_[a-z0-9_]+\b/i,
+  /^INSERT OR IGNORE INTO v2_[a-z0-9_]+ \(/i, // idempotent copy of existing v2 data into a new v2 table
 ];
 
 function assertAdditive(sql) {
@@ -182,6 +183,23 @@ const MIGRATIONS = [
       // A UTC day is only complete when a contiguous committed segment provably spans it. That needs the chain timestamp of
       // the first and last block of every committed segment (never an ingestion time). One small row per boundary block.
       `CREATE TABLE IF NOT EXISTS v2_ledger_ts (block_number INTEGER PRIMARY KEY, ts INTEGER NOT NULL)`,
+    ],
+  },
+  {
+    id: 7,
+    name: "sealed per-day active address counts (review R6)",
+    statements: [
+      // The per-day address SET is large and is pruned after the active-set retention. Before pruning, its distinct count is SEALED
+      // in one atomic step. A sealed count is authoritative: a partially pruned set can never override it, and late data for a sealed
+      // day cannot be merged exactly, so it only flips exact to 0 (the count then is a lower bound).
+      `CREATE TABLE IF NOT EXISTS v2_active_seals (
+         day TEXT NOT NULL, asset TEXT NOT NULL, active_count INTEGER NOT NULL, exact INTEGER NOT NULL DEFAULT 1,
+         late_rows INTEGER NOT NULL DEFAULT 0, sealed_at INTEGER NOT NULL, PRIMARY KEY (day, asset)) WITHOUT ROWID`,
+      `CREATE TABLE IF NOT EXISTS v2_group_active_seals (
+         group_key TEXT NOT NULL, day TEXT NOT NULL, active_count INTEGER NOT NULL, exact INTEGER NOT NULL DEFAULT 1,
+         late_rows INTEGER NOT NULL DEFAULT 0, sealed_at INTEGER NOT NULL, PRIMARY KEY (group_key, day)) WITHOUT ROWID`,
+      `INSERT OR IGNORE INTO v2_active_seals (day, asset, active_count, exact, late_rows, sealed_at) SELECT day, asset, active_count, 1, 0, 0 FROM v2_daily_active_summary`,
+      `INSERT OR IGNORE INTO v2_group_active_seals (group_key, day, active_count, exact, late_rows, sealed_at) SELECT group_key, day, active_count, 1, 0, 0 FROM v2_group_active_summary`,
     ],
   },
 ];
