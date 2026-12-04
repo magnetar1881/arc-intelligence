@@ -41,6 +41,7 @@ async function computeCoverage(runtime) {
   const last = await get("last_committed_block");
   const startedAt = await get("coverage_started_at");
   const gaps = (await store.db.get("SELECT COUNT(*) n FROM v2_scanner_gaps WHERE status='open'")).n;
+  const accepted = (await store.db.get("SELECT COUNT(*) n FROM v2_scanner_gaps WHERE status='accepted'")).n; // operator accepted a known-bad record
   const ranges = (await store.db.get("SELECT COUNT(*) n FROM v2_range_ledger")).n;
   const fresh = await store.db.get("SELECT MAX(indexed_at) a FROM v2_transfers");
   const latestTs = await store.db.get("SELECT MAX(block_timestamp) t FROM v2_transfers");
@@ -49,10 +50,10 @@ async function computeCoverage(runtime) {
   let diskLow = false;
   try { diskLow = Boolean(snap && snap.status === "paused"); } catch (_) { /* optional */ }
   const { state, reason } = deriveState({ mode: cfg.scanner.mode, enabled: cfg.scanner.enabled, hasStore: true, snap, lag, openGaps: gaps, diskLow });
-  const complete = state === "healthy" && gaps === 0 && ranges <= 1 && last !== null && startBlock !== null;
+  const complete = state === "healthy" && gaps === 0 && accepted === 0 && ranges <= 1 && last !== null && startBlock !== null;
   return {
     ...base, state, reason, coverageStartBlock: startBlock, coverageStartedAt: startedAt ? new Date(startedAt * 1000).toISOString() : null,
-    lastCommittedBlock: last, head, lagBlocks: lag, ledgerRanges: ranges, openGaps: gaps, completeFromCoverageStart: complete,
+    lastCommittedBlock: last, head, lagBlocks: lag, ledgerRanges: ranges, openGaps: gaps, acceptedIntegrityExceptions: accepted, completeFromCoverageStart: complete,
     freshness: { lastIndexedAt: fresh && fresh.a ? new Date(fresh.a).toISOString() : null, latestBlockTimestamp: latestTs && latestTs.t ? new Date(latestTs.t * 1000).toISOString() : null },
     legacy: { coverage: "legacy_partial", note: "Rows before the adaptive coverage start come from the legacy sampling scanner and are partial." },
   };

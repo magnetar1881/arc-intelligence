@@ -204,15 +204,19 @@ test("a failed database transaction does not advance the checkpoint and the rang
   } finally { await s.cleanup(); }
 });
 
-test("malformed logs are counted and never stored, scanning continues", async () => {
+test("a range containing a malformed log is NOT committed: the checkpoint stays and an integrity gap is recorded", async () => {
   const bad = { ...logAt(3), data: "0x01" };
   const s = await setup({ rpc: new FakeRpc({ head: 20, logs: [bad, logAt(4)] }) });
   try {
     await s.scanner.init();
-    await s.scanner.tick();
-    assert.equal(s.scanner.m.malformed, 1);
-    assert.equal(s.scanner.m.malformedReasons.data_length, 1);
-    assert.equal((await s.store.db.get("SELECT COUNT(*) n FROM v2_transfers")).n, 1);
+    const r = await s.scanner.tick();
+    assert.ok(r.failed);
+    assert.equal(await s.store.getCheckpoint(), 0, "the checkpoint never crosses an unresolved integrity error");
+    assert.equal((await s.store.db.get("SELECT COUNT(*) n FROM v2_transfers")).n, 0, "the valid neighbour is not committed either: the range is atomic");
+    assert.equal(s.scanner.m.integrityReasons["malformed:data_length"], 1);
+    const gap = await s.store.db.get("SELECT reason, status FROM v2_scanner_gaps");
+    assert.match(gap.reason, /integrity/);
+    assert.equal(gap.status, "open");
   } finally { await s.cleanup(); }
 });
 

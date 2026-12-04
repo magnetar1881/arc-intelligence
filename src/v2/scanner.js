@@ -3,6 +3,7 @@
 // durable checkpoint advanced only inside the commit transaction, bounded retries, never skips a failed range.
 
 const T = require("./transfer-core");
+const { IntegrityError, validateLogs, validateBlocks, summarize } = require("./integrity");
 
 const AGGREGATE_BATCH = 2000, AGGREGATE_MAX_PASSES = 10; // at most 20,000 rows per tick; the rest continues next tick
 
@@ -17,7 +18,7 @@ class AdaptiveScanner {
     this.status = "starting"; this.running = false; this.failStreak = 0; this.loop = null;
     this.tsCache = new Map();
     this.head = null; this.lastSuccessAt = null; this.lastError = null; this.lastTickMs = null;
-    this.m = { ranges: 0, failedRanges: 0, transfers: 0, duplicates: 0, malformed: 0, malformedReasons: {}, erc20Twins: 0, erc20Unmatched: 0, ignoredZero: 0, ignoredSelf: 0, rpcErrors: 0, aggregationFailures: 0, rateLimits: 0, rangeLimitHits: 0, whales: 0 };
+    this.m = { ranges: 0, failedRanges: 0, transfers: 0, duplicates: 0, malformed: 0, malformedReasons: {}, erc20Twins: 0, erc20Unmatched: 0, ignoredZero: 0, ignoredSelf: 0, rpcErrors: 0, aggregationFailures: 0, integrityFailures: 0, integrityReasons: {}, acceptedIntegrityRecords: 0, rateLimits: 0, rangeLimitHits: 0, whales: 0 };
   }
 
   async init() {
@@ -79,6 +80,7 @@ class AdaptiveScanner {
       const outcome = await this.process(from, got.to, got.logs);
       this.afterSuccess(got, from, outcome);
     } catch (e) {
+      if (e && e.kind === "integrity") return this.failure(e, { start: from, end: got.to });
       return this.failure(Object.assign(new Error(`database write failed: ${e.message}`), { kind: "db_write" }), { start: from, end: got.to });
     }
     await this.postProcess();
@@ -88,11 +90,22 @@ class AdaptiveScanner {
   }
 
   async process(start, end, logs, { advance = true } = {}) {
-    const parsed = [];
-    for (const l of logs) {
-      const p = T.parseLog(l, this.cfg.chainId);
-      if (p.ok) parsed.push(p.record);
-      else { this.m.malformed += 1; this.m.malformedReasons[p.reason] = (this.m.malformedReasons[p.reason] || 0) + 1; }
+    // 1. Integrity first. Malformed, out-of-range or conflicting records are NOT dropped silently: the range is not
+    //    committed (so the checkpoint cannot advance) unless the operator explicitly accepted that exact block.
+    const check = validateLogs(logs, start, end, this.cfg.chainId);
+    const accepted = this.acceptBlocks;
+    const blocking = check.violations.filter((v) => !(v.acceptable && accepted.has(v.block)));
+    if (blocking.length) {
+      const sum = summarize(blocking);
+      this.m.integrityFailures += 1;
+      for (const [k, n] of Object.entries(sum.reasons)) this.m.integrityReasons[k] = (this.m.integrityReasons[k] || 0) + n;
+      throw new IntegrityError(`range ${start}-${end}: ${sum.text}`, blocking);
+    }
+    const parsed = check.records;
+    this.m.duplicates += check.benignDuplicates;
+    for (const v of check.violations) { // accepted by the operator: recorded, excluded, and visible in coverage
+      this.m.malformed += 1; this.m.acceptedIntegrityRecords += 1; this.m.malformedReasons[v.reason] = (this.m.malformedReasons[v.reason] || 0) + 1;
+      await this.recordAccepted(v);
     }
     const { transfers, counters } = T.canonicalize(parsed);
     const res = await this.store.commitRange({ start, end, transfers, now: this.now(), advanceCheckpoint: advance });
@@ -141,6 +154,13 @@ class AdaptiveScanner {
       if (need.length) {
         try {
           const blocks = await this.rpc.getBlocks(need);
+          const problems = validateBlocks(blocks, { nowSec: Math.floor(this.now() / 1000), knownHashes: await this.store.knownBlockHashes(need) });
+          if (problems.length) {
+            this.m.integrityFailures += 1; this.integrityNote = `timestamps rejected: ${problems.slice(0, 3).map((p) => `${p.reason}@${p.block}`).join(", ")}`;
+            this.log.error && this.log.error(`scanner: ${this.integrityNote}; no timestamp was stored`);
+            break; // nothing from an inconsistent response is trusted or stored; the same blocks are requested again next tick
+          }
+          this.integrityNote = null;
           for (const [n, v] of blocks) { this.tsCache.set(n, v.timestamp); }
           while (this.tsCache.size > this.cfg.timestampCacheSize) this.tsCache.delete(this.tsCache.keys().next().value);
         } catch (e) { this.log.error && this.log.error(`scanner: timestamp lookup failed, will retry (${e.kind || "error"})`); break; }
@@ -167,10 +187,17 @@ class AdaptiveScanner {
     }
   }
 
+  get acceptBlocks() { return this._accept || (this._accept = new Set(this.cfg.acceptIntegrityBlocks || [])); }
+
+  async recordAccepted(v) {
+    const t = this.now();
+    await this.store.db.run("INSERT INTO v2_scanner_gaps (start_block,end_block,reason,status,first_seen,last_seen) VALUES (?,?,?,'accepted',?,?)", [v.block, v.block, `accepted integrity exception: ${v.reason}${v.detail ? ` (${v.detail})` : ""}`.slice(0, 200), t, t]);
+  }
+
   sleep(ms) { return this.sleepImpl(ms); }
 
   snapshot() {
-    return { mode: "adaptive", status: this.status, batchCap: this.batchCap, head: this.head, lastError: this.lastError, failStreak: this.failStreak, lastSuccessAt: this.lastSuccessAt, lastTickMs: this.lastTickMs, aggregation: { failing: !!this.aggFailing, lastError: this.aggError || null }, metrics: { ...this.m, malformedReasons: { ...this.m.malformedReasons } }, rpc: { ...this.rpc.stats } };
+    return { mode: "adaptive", status: this.status, batchCap: this.batchCap, head: this.head, lastError: this.lastError, failStreak: this.failStreak, lastSuccessAt: this.lastSuccessAt, lastTickMs: this.lastTickMs, aggregation: { failing: !!this.aggFailing, lastError: this.aggError || null }, integrity: { note: this.integrityNote || null }, metrics: { ...this.m, malformedReasons: { ...this.m.malformedReasons }, integrityReasons: { ...this.m.integrityReasons } }, rpc: { ...this.rpc.stats } };
   }
 
   start() {

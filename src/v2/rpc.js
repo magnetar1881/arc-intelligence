@@ -104,6 +104,10 @@ function createRpc({ url, timeoutMs = 10000, fetchImpl = globalThis.fetch, maxRe
     async chainId() { return hexToNumber((await call("eth_chainId", [])).result); },
     async blockNumber() { return hexToNumber((await call("eth_blockNumber", [])).result); },
     async getLogs({ fromBlock, toBlock, address, topics }) {
+      // Never send a malformed or unbounded request: integers, ordered, and within the hard range cap.
+      if (!Number.isInteger(fromBlock) || !Number.isInteger(toBlock) || fromBlock < 0 || toBlock < fromBlock || toBlock - fromBlock + 1 > MAX_LOG_RANGE) {
+        throw new RpcError("invalid_request", `refusing eth_getLogs for range ${fromBlock}-${toBlock}`);
+      }
       const r = await call("eth_getLogs", [{ fromBlock: "0x" + fromBlock.toString(16), toBlock: "0x" + toBlock.toString(16), address, topics }]);
       if (!Array.isArray(r.result)) throw new RpcError("invalid", "eth_getLogs result is not an array");
       return { logs: r.result, bytes: r.bytes, latencyMs: r.latencyMs };
@@ -116,11 +120,19 @@ function createRpc({ url, timeoutMs = 10000, fetchImpl = globalThis.fetch, maxRe
         const payload = numbers.map((n, i) => ({ jsonrpc: "2.0", id: i + 1, method: "eth_getBlockByNumber", params: ["0x" + n.toString(16), false] }));
         const { body } = await post(payload);
         if (!Array.isArray(body)) throw new RpcError("invalid", "batch response is not an array");
+        const seenIds = new Set();
         for (const item of body) {
-          const n = numbers[(item && item.id) - 1];
-          if (n === undefined || !item.result) continue; // unresolved blocks stay unknown, never guessed
-          const ts = item.result.timestamp;
-          if (typeof ts === "string" && /^0x[0-9a-fA-F]+$/.test(ts)) out.set(n, { timestamp: Number(BigInt(ts)), hash: item.result.hash || null });
+          const n = item && numbers[item.id - 1];
+          if (n === undefined || seenIds.has(item.id)) throw new RpcError("integrity", "block batch response has an unknown or repeated id");
+          seenIds.add(item.id);
+          if (item.error || !item.result) continue; // unresolved blocks stay unknown, never guessed
+          const r = item.result;
+          if (typeof r.number !== "string" || !/^0x[0-9a-fA-F]+$/.test(r.number) || Number(BigInt(r.number)) !== n) throw new RpcError("integrity", `block ${n}: response carries a different block number`);
+          const ts = r.timestamp;
+          if (typeof ts !== "string" || !/^0x[0-9a-fA-F]{1,12}$/.test(ts)) throw new RpcError("integrity", `block ${n}: malformed timestamp`);
+          const hash = r.hash === undefined || r.hash === null ? null : String(r.hash);
+          if (hash !== null && !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new RpcError("integrity", `block ${n}: malformed block hash`);
+          out.set(n, { timestamp: Number(BigInt(ts)), hash });
         }
         return out;
       });
@@ -130,4 +142,6 @@ function createRpc({ url, timeoutMs = 10000, fetchImpl = globalThis.fetch, maxRe
   };
 }
 
-module.exports = { createRpc, RpcError, classifyRpcError, parseRetryAfter, redactor };
+const MAX_LOG_RANGE = 500; // hard cap, equal to the largest configurable batch
+
+module.exports = { MAX_LOG_RANGE, createRpc, RpcError, classifyRpcError, parseRetryAfter, redactor };

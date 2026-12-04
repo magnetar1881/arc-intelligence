@@ -72,7 +72,7 @@ test("getLogs validates the response and the batch call resolves block timestamp
   const rpc = createRpc({ url: URL_WITH_KEY, fetchImpl: async (url, init) => {
     const body = JSON.parse(init.body);
     seen.push(body);
-    if (Array.isArray(body)) return json(body.map((b) => (b.params[0] === "0x2" ? { jsonrpc: "2.0", id: b.id, result: null } : { jsonrpc: "2.0", id: b.id, result: { timestamp: "0x6b0f1a80", hash: "0x" + "ab".repeat(32) } })));
+    if (Array.isArray(body)) return json(body.map((b) => (b.params[0] === "0x2" ? { jsonrpc: "2.0", id: b.id, result: null } : { jsonrpc: "2.0", id: b.id, result: { number: b.params[0], timestamp: "0x6b0f1a80", hash: "0x" + "ab".repeat(32) } })));
     return json({ jsonrpc: "2.0", id: body.id, result: body.method === "eth_getLogs" ? [] : "0x1" });
   } });
   const logs = await rpc.getLogs({ fromBlock: 255, toBlock: 256, address: ["0xabc"], topics: ["0xdef"] });

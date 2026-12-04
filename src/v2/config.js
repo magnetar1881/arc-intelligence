@@ -34,6 +34,14 @@ function loadConfig(env = process.env) {
     problems.push(`${key} must be "true" or "false"`);
     return def;
   };
+  // Comma separated block numbers (at most 100). Used only for explicit operator acceptance of known-bad blocks.
+  const blockList = (key) => {
+    const raw = env[key];
+    if (raw === undefined || String(raw).trim() === "") return [];
+    const parts = String(raw).split(",").map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 100 || parts.some((x) => !/^\d{1,12}$/.test(x))) { problems.push(`${key} must be up to 100 comma separated block numbers`); return []; }
+    return [...new Set(parts.map(Number))];
+  };
   const oneOf = (key, def, allowed) => {
     const raw = env[key];
     if (raw === undefined || raw === "") return def;
@@ -76,6 +84,7 @@ function loadConfig(env = process.env) {
       // load-balancer lag (-32014), it is not a confirmation count.
       finalityPolicy: oneOf("SCANNER_FINALITY_POLICY", "deterministic", ["deterministic"]),
       headMargin: int("SCANNER_HEAD_MARGIN", 2, 0, 100),
+      acceptIntegrityBlocks: blockList("SCANNER_ACCEPT_INTEGRITY_BLOCKS"),
       timestampBatch: int("SCANNER_TIMESTAMP_BATCH", 25, 1, 100),
       timestampCacheSize: int("SCANNER_TIMESTAMP_CACHE", 4096, 64, 100000),
       whaleThreshold: 100000, // product definition, intentionally not configurable

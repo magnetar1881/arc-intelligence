@@ -170,6 +170,16 @@ class Store {
     return rows.map((r) => r.block_number);
   }
 
+  // Block hashes seen in logs, used to cross-check the hashes returned with block timestamps.
+  async knownBlockHashes(blocks) {
+    const out = new Map();
+    for (const b of blocks) {
+      const r = await this.db.get("SELECT block_hash h FROM v2_transfers WHERE block_number = ? AND block_hash IS NOT NULL LIMIT 1", [b]);
+      if (r && r.h) out.set(b, r.h);
+    }
+    return out;
+  }
+
   async setBlockTimestamps(map) {
     await this.db.transaction(async (tx) => {
       for (const [block, ts] of map) {
