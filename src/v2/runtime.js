@@ -11,12 +11,14 @@ const { Store } = require("./store");
 const { createRpc } = require("./rpc");
 const { AdaptiveScanner } = require("./scanner");
 const { runRetention, passiveCheckpoint } = require("./retention");
-const { freeBytes, growthSinceBaseline } = require("./disk");
+const { ResourceGuard } = require("./resource-guard");
+const { recordTableSizes, lastTableSizes, GROWTH_PROFILE } = require("./table-sizes");
 const { runShadow } = require("./shadow");
 
 class V2Runtime {
-  constructor({ env = process.env, log = console } = {}) {
+  constructor({ env = process.env, log = console, statfs = undefined } = {}) { // statfs: test hook for the free-space probe
     this.config = loadConfig(env);
+    this.statfs = statfs;
     this.env = env;
     this.log = log;
     this.mode = this.config.scanner.mode;
@@ -27,7 +29,18 @@ class V2Runtime {
     this.timers = [];
     this.shadowReport = null;
     this.maintenance = { lastRetention: null, lastRetentionResult: null, lastError: null };
+    this.readyCallbacks = []; this.stopCallbacks = []; this.stopping = false; this.stopped = false;
   }
+
+  // The HTTP server is created before the adaptive store exists (the store opens asynchronously). Anything that needs the store
+  // (usage analytics, cache invalidation) registers here and is attached the moment the store is ready, before ingestion starts.
+  onStoreReady(cb) {
+    if (this.store) { this.callSafely(cb, this.store); return; }
+    this.readyCallbacks.push(cb);
+  }
+  onStop(cb) { this.stopCallbacks.push(cb); }
+  callSafely(cb, arg) { try { const r = cb(arg); if (r && r.catch) r.catch((e) => this.log.error(`V2 lifecycle callback failed: ${e.message}`)); } catch (e) { this.log.error(`V2 lifecycle callback failed: ${e.message}`); } }
+  announceStoreReady() { const cbs = this.readyCallbacks; this.readyCallbacks = []; for (const cb of cbs) this.callSafely(cb, this.store); }
 
   // The legacy scanner must only start in legacy and shadow modes.
   shouldStartLegacyScanner() { return this.mode !== "adaptive"; }
@@ -41,8 +54,16 @@ class V2Runtime {
   }
 
   async startAdaptive() {
+    try { await this.startAdaptiveUnsafe(); }
+    catch (e) { await this.releaseResources(); throw e; } // a failed start never leaves timers, a scanner or open databases behind
+  }
+
+  async startAdaptiveUnsafe() {
     const cfg = this.config;
     this.store = await Store.open(cfg.db.path, { whaleThresholdUnits: cfg.scanner.whaleThreshold });
+    if (this.readOnlyStore) { try { await this.readOnlyStore.close(); } catch (_) { /* best effort */ } this.readOnlyStore = null; } // opened by an early API request
+    this.guard = new ResourceGuard({ dbPath: cfg.db.path, cfg, ...(this.statfs ? { statfs: this.statfs } : {}) });
+    await this.guard.ensureBaseline(this.store); // the growth baseline exists before anything can be ingested
     await require("./registry").activateRegistry(this.store, cfg, this.log);
     const { SignalEngine } = require("./signals");
     this.signals = new SignalEngine({ store: this.store, cfg, log: this.log });
@@ -54,8 +75,9 @@ class V2Runtime {
       this.sentinel.attach();
       this.timers.push(setInterval(() => this.sentinel.periodic().catch(() => {}), cfg.sentinel.periodicMin * 60 * 1000));
     }
+    this.announceStoreReady(); // usage analytics and cache invalidation attach here, strictly before the first block is ingested
     const rpc = createRpc({ url: this.env.RPC_URL, timeoutMs: cfg.scanner.rpcTimeoutMs });
-    this.scanner = new AdaptiveScanner({ rpc, store: this.store, config: cfg, log: this.log, diskFreeBytes: () => freeBytes(path.dirname(cfg.db.path)) });
+    this.scanner = new AdaptiveScanner({ rpc, store: this.store, config: cfg, log: this.log, guard: this.guard });
     this.scanner.start();
     this.timers.push(setInterval(() => this.runMaintenance().catch((e) => { this.maintenance.lastError = e.message; }), 10 * 60 * 1000));
     this.timers.push(setInterval(() => this.sampleMetrics().catch(() => {}), 60 * 1000));
@@ -84,6 +106,7 @@ class V2Runtime {
     await passiveCheckpoint(this.store);
     const queueCleaned = await this.store.consumers.cleanup();
     try { await new (require("./usage").Usage)({ store: this.store, salt: this.config.usage.salt }).prune(); } catch (_) { /* usage pruning is best effort */ }
+    try { await recordTableSizes(this.store); } catch (_) { /* at most once a day, best effort */ }
     this.maintenance.lastRetention = Date.now();
     this.maintenance.lastRetentionResult = { ...result, queueCleaned };
   }
@@ -124,7 +147,7 @@ class V2Runtime {
     const base = { mode: this.mode, enabled: this.config.scanner.enabled, legacyScannerActive: this.shouldStartLegacyScanner() && this.config.scanner.enabled };
     if (this.scanner) base.scanner = this.scanner.snapshot();
     if (this.store) {
-      try { base.disk = await growthSinceBaseline(this.store, this.config.db.path, this.config); } catch (_) { /* optional */ }
+      try { base.disk = this.guard ? await this.guard.check(this.store) : null; base.tableSizes = await lastTableSizes(this.store); base.growthProfile = GROWTH_PROFILE; } catch (_) { /* optional */ }
     }
     if (this.sentinel && this.store) {
       let sources = [];
@@ -138,13 +161,23 @@ class V2Runtime {
     return base;
   }
 
-  async stop() {
+  async releaseResources() {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
-    if (this.scanner) await this.scanner.stop();
-    if (this.store) await this.store.close();
-    if (this.readOnlyStore) await this.readOnlyStore.close();
+    if (this.scanner) { try { await this.scanner.stop(); } catch (_) { /* already stopped */ } this.scanner = null; }
+    if (this.store) { try { await this.store.consumers.idle(); } catch (_) { /* nothing queued */ } try { await this.store.close(); } catch (_) { /* best effort */ } }
+    if (this.readOnlyStore) { try { await this.readOnlyStore.close(); } catch (_) { /* best effort */ } }
     this.store = null; this.readOnlyStore = null;
+  }
+
+  // Idempotent graceful shutdown: HTTP-side callbacks first (flush usage), then timers, the scanner (in-flight request aborted, current
+  // transaction completes), pending consumer work, and finally the databases.
+  async stop() {
+    if (this.stopped) return;
+    this.stopping = true;
+    for (const cb of this.stopCallbacks.splice(0)) { try { await cb(); } catch (e) { this.log.error(`V2 stop callback failed: ${e.message}`); } }
+    await this.releaseResources();
+    this.stopped = true;
   }
 }
 

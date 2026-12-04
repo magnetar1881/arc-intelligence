@@ -99,6 +99,7 @@ function loadConfig(env = process.env) {
       metricsDays: int("RETENTION_METRICS_DAYS", 30, 1, 365),
       activeDays: int("RETENTION_ACTIVE_DAYS", 35, 2, 365),
       batchRows: int("RETENTION_BATCH_ROWS", 5000, 100, 50000),
+      signalsDays: int("RETENTION_SIGNALS_DAYS", 400, 30, 3650),
     },
     disk: {
       minFreeGiB: int("DISK_MIN_FREE_GIB", 5, 1, 1000),

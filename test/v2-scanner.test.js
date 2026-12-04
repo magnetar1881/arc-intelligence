@@ -7,6 +7,7 @@ const { Store } = require("../src/v2/store");
 const { AdaptiveScanner, FatalScannerError } = require("../src/v2/scanner");
 const { loadConfig } = require("../src/v2/config");
 const T = require("../src/v2/transfer-core");
+const { ResourceGuard } = require("../src/v2/resource-guard");
 const { FakeRpc, RpcError } = require("./helpers/fake-rpc");
 const { addr, U18, rawLog, tmpDir } = require("./helpers/v2-fixtures");
 
@@ -264,7 +265,7 @@ test("low disk space pauses indexing without touching the checkpoint", async () 
   const rpc = new FakeRpc({ head: 100 });
   const s = await setup({ rpc });
   try {
-    s.scanner.diskFreeBytes = async () => 1024;
+    s.scanner.guard = new ResourceGuard({ dbPath: s.dbFile, cfg: s.config, statfs: async () => 1024 }); // 1 KiB free
     await s.scanner.init();
     const r = await s.scanner.tick();
     assert.equal(s.scanner.status, "paused");

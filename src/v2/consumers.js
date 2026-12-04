@@ -37,6 +37,9 @@ class ConsumerHub {
     return done;
   }
 
+  // Resolves when every queued run() has finished (used for graceful shutdown).
+  async idle() { await this._running; }
+
   // Synchronous relevance mask, evaluated inside the aggregation transaction.
   mask(t) {
     let m = 0;
@@ -80,14 +83,14 @@ class ConsumerHub {
     for (let pass = 0; pass < maxPasses; pass++) {
       const st = await this.store.db.get("SELECT cursor_seq, consecutive_failures cf FROM v2_consumers WHERE name = ?", [name]);
       const limit = st.cf > 0 ? 1 : this.batch; // after a failure, isolate the poison row by retrying one at a time
-      const scanned = await this.store.db.all("SELECT seq, chain_id, tx_hash, log_index, mask FROM v2_consume_queue WHERE seq > ? ORDER BY seq LIMIT ?", [st.cursor_seq, limit]);
+      const scanned = await this.store.db.all("SELECT seq, chain_id, tx_hash, log_index, block_number, mask FROM v2_consume_queue WHERE seq > ? ORDER BY seq LIMIT ?", [st.cursor_seq, limit]);
       if (!scanned.length) break;
       const last = scanned[scanned.length - 1].seq;
       const mine = scanned.filter((r) => r.mask & c.bit);
-      const transfers = []; let expired = 0;
+      const transfers = []; let expired = 0; const lost = [];
       for (const r of mine) {
         const row = await this.store.db.get("SELECT * FROM v2_transfers WHERE chain_id=? AND tx_hash=? AND log_index=? AND agg_state=1", [r.chain_id, r.tx_hash, r.log_index]);
-        if (row) transfers.push(rowToTransfer(row)); else expired += 1; // raw row gone after the maximum pin age: counted, never silent
+        if (row) transfers.push(rowToTransfer(row)); else { expired += 1; lost.push(r); } // raw row gone after the maximum pin age: a durable loss event, never silent
       }
       try {
         if (transfers.length) await c.handle(transfers);
@@ -107,7 +110,11 @@ class ConsumerHub {
         this.log.error && this.log.error(`consumer ${name}: ${msg} (retry in ${Math.round((c.nextRetryAt - this.now()) / 1000)}s)`);
         return { processed, failed: msg };
       }
-      await this.store.db.run("UPDATE v2_consumers SET cursor_seq=?, processed=processed+?, expired=expired+?, consecutive_failures=0, last_error=NULL, last_ok_at=? WHERE name=?", [last, transfers.length, expired, this.now(), name]);
+      await this.store.db.transaction(async (tx) => {
+        for (const r of lost) await tx.run("INSERT OR IGNORE INTO v2_processing_loss (consumer, seq, chain_id, tx_hash, log_index, block_number, reason, detected_at) VALUES (?,?,?,?,?,?,?,?)",
+          [name, r.seq, r.chain_id, r.tx_hash, r.log_index, r.block_number === undefined ? 0 : r.block_number, "raw_row_missing_when_consumer_reached_it", this.now()]);
+        await tx.run("UPDATE v2_consumers SET cursor_seq=?, processed=processed+?, expired=expired+?, consecutive_failures=0, last_error=NULL, last_ok_at=? WHERE name=?", [last, transfers.length, expired, this.now(), name]);
+      });
       c.nextRetryAt = 0; processed += transfers.length;
     }
     return { processed };
@@ -139,7 +146,17 @@ class ConsumerHub {
       out.consumers[c.name] = { cursorSeq: c.cursor_seq, lagRows: lag.n, oldestPendingBlock: lag.b, oldestPendingAgeSec: lag.t ? Math.round((this.now() - lag.t) / 1000) : 0,
         processed: c.processed, expired: c.expired, failures: c.failures, consecutiveFailures: c.consecutive_failures, lastError: c.last_error, lastErrorAt: c.last_error_at, lastOkAt: c.last_ok_at, deadLetters: dead };
     }
+    out.processingLoss = await this.lossSummary();
     return out;
+  }
+
+  // Durable loss events per consumer. Any loss makes that consumer's evaluation coverage incomplete, permanently.
+  async lossSummary() {
+    const rows = await this.store.db.all("SELECT consumer, COUNT(*) n, MIN(block_number) firstBlock, MAX(block_number) lastBlock, MIN(detected_at) firstAt FROM v2_processing_loss GROUP BY consumer");
+    const byConsumer = {}; let total = 0;
+    for (const r of rows) { byConsumer[r.consumer] = { events: r.n, firstBlock: r.firstBlock, lastBlock: r.lastBlock, firstDetectedAt: r.firstAt ? new Date(r.firstAt).toISOString() : null }; total += r.n; }
+    const dead = (await this.store.db.get("SELECT COUNT(*) n FROM v2_consume_dead")).n;
+    return { total, byConsumer, deadLettered: dead, evaluationComplete: total === 0 && dead === 0 };
   }
 }
 

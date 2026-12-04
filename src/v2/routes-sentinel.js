@@ -32,7 +32,13 @@ function register(router, ctx) {
     if (!cfg.features.sentinel) return H.sendData(res, { data: { enabled: false, reason: "Sentinel is not enabled (SENTINEL_ENABLED=true)." } }, { cache: "public, max-age=30" });
     const store = await ctx.needStore();
     const [inc, alerts] = await Promise.all([store.db.get("SELECT COUNT(*) n FROM v2_sec_incidents WHERE status IN ('verified','corrected')"), store.db.get("SELECT COUNT(*) n FROM v2_sec_alerts WHERE status = 'active'")]);
-    H.sendData(res, { data: { enabled: true, verifiedIncidents: inc.n, activeAlerts: alerts.n, sources: await sourceStatus(store), methodology: METHODOLOGY } }, { cache: "public, max-age=30" });
+    const loss = await store.consumers.lossSummary();
+    const sentinelLoss = loss.byConsumer.sentinel || null;
+    H.sendData(res, { data: { enabled: true, verifiedIncidents: inc.n, activeAlerts: alerts.n, sources: await sourceStatus(store), methodology: METHODOLOGY,
+      // Honest coverage: if evidence reached the maximum retention limit before Sentinel evaluated it, the evaluation is incomplete.
+      evaluation: { complete: !sentinelLoss && loss.deadLettered === 0, lostEvaluations: sentinelLoss ? sentinelLoss.events : 0, deadLetteredRows: loss.deadLettered,
+        firstAffectedBlock: sentinelLoss ? sentinelLoss.firstBlock : null, lastAffectedBlock: sentinelLoss ? sentinelLoss.lastBlock : null,
+        note: sentinelLoss || loss.deadLettered ? "Some transfers could not be evaluated against verified incidents. Alerts may be missing for the affected blocks." : "Every queued transfer was evaluated." } } }, { cache: "public, max-age=30" });
   }));
 
   router.get("/sentinel/sources", wrap(async (req, res) => {

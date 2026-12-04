@@ -202,6 +202,19 @@ const MIGRATIONS = [
       `INSERT OR IGNORE INTO v2_group_active_seals (group_key, day, active_count, exact, late_rows, sealed_at) SELECT group_key, day, active_count, 1, 0, 0 FROM v2_group_active_summary`,
     ],
   },
+  {
+    id: 8,
+    name: "durable processing-loss events (review R8 follow-up)",
+    statements: [
+      // Written whenever evidence a consumer (Sentinel, signals) had not processed yet can no longer be processed: its raw row was
+      // released by retention after the maximum pin age, or was already gone when the consumer reached it. Permanent by design:
+      // coverage stays marked incomplete for the affected consumer, so nothing is ever discarded silently.
+      `CREATE TABLE IF NOT EXISTS v2_processing_loss (
+         id INTEGER PRIMARY KEY AUTOINCREMENT, consumer TEXT NOT NULL, seq INTEGER NOT NULL, chain_id INTEGER NOT NULL, tx_hash TEXT NOT NULL,
+         log_index INTEGER NOT NULL, block_number INTEGER NOT NULL, reason TEXT NOT NULL, detected_at INTEGER NOT NULL, UNIQUE (consumer, seq))`,
+      `CREATE INDEX IF NOT EXISTS v2_idx_loss_block ON v2_processing_loss(block_number)`,
+    ],
+  },
 ];
 
 async function migrate(db) {

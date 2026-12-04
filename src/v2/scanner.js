@@ -4,15 +4,19 @@
 
 const T = require("./transfer-core");
 const { IntegrityError, validateLogs, validateBlocks, summarize } = require("./integrity");
+const { ResourceGuard } = require("./resource-guard");
 
 const AGGREGATE_BATCH = 2000, AGGREGATE_MAX_PASSES = 10; // at most 20,000 rows per tick; the rest continues next tick
 
 class FatalScannerError extends Error {}
 
 class AdaptiveScanner {
-  constructor({ rpc, store, config, now = Date.now, sleep, random = Math.random, log = console, diskFreeBytes = null, memoryHighBytes = 700 * 1024 * 1024 }) {
+  constructor({ rpc, store, config, now = Date.now, sleep, random = Math.random, log = console, diskFreeBytes = null, guard = null, memoryHighBytes = 700 * 1024 * 1024 }) {
     this.rpc = rpc; this.store = store; this.cfg = config.scanner; this.diskMinBytes = config.disk.minFreeGiB * 1024 ** 3;
     this.now = now; this.random = random; this.log = log; this.diskFreeBytes = diskFreeBytes; this.memoryHighBytes = memoryHighBytes;
+    // Production paths (runtime, shadow, backfill) always pass a ResourceGuard. Unit tests may pass none, or only a free-space probe.
+    this.guard = guard || (diskFreeBytes ? new ResourceGuard({ dbPath: store.db.filePath, cfg: config, statfs: async () => diskFreeBytes() }) : null);
+    this.resource = null; this.pausedReasons = [];
     this.sleepImpl = sleep || ((ms) => new Promise((res) => { this._wake = res; setTimeout(res, ms); }));
     this.batchCap = this.cfg.batchInitial;
     this.status = "starting"; this.running = false; this.failStreak = 0; this.loop = null;
@@ -24,6 +28,7 @@ class AdaptiveScanner {
   async init() {
     const id = await this.rpc.chainId();
     if (id !== this.cfg.chainId) { this.status = "unavailable"; throw new FatalScannerError(`chain ID ${id} is not Arc mainnet (${this.cfg.chainId}); refusing to index`); }
+    if (this.guard) await this.guard.ensureBaseline(this.store); // persisted BEFORE the first ingestion, never lazily afterwards
     let cp = await this.store.getCheckpoint();
     if (cp === null) {
       const head = await this.rpc.blockNumber();
@@ -44,15 +49,26 @@ class AdaptiveScanner {
   shrink(factor = 0.5) { this.batchCap = Math.max(this.cfg.batchMin, Math.floor(this.batchCap * factor)); }
   grow() { this.batchCap = Math.min(this.cfg.batchMax, Math.max(this.batchCap + 1, Math.ceil(this.batchCap * 1.25))); }
 
-  async lowDisk() {
-    if (!this.diskFreeBytes) return false;
-    try { return (await this.diskFreeBytes()) < this.diskMinBytes; } catch (_) { return false; }
+  // Enforced limits: free disk, database growth budget, and fail-closed disk measurement (see resource-guard.js).
+  async resourceCheck() {
+    if (!this.guard) return null;
+    let g;
+    try { g = await this.guard.check(this.store); }
+    catch (e) { g = { ok: false, state: "paused", reasons: [{ code: "resource_check_failed", pause: true, message: `resource check failed (${String(e.message).slice(0, 100)}); ingestion stays paused`, hint: "Inspect the data directory and database." }], metrics: {} }; }
+    this.resource = g;
+    return g;
   }
 
   // One scan cycle. Returns { idle, progressed, delayMs }.
   async tick() {
     const t0 = this.now();
-    if (await this.lowDisk()) { this.status = "paused"; this.lastError = "free disk space below the configured safety threshold"; return { idle: true, delayMs: this.cfg.pollMs * 6 }; }
+    const g = await this.resourceCheck();
+    if (g && !g.ok) {
+      const why = g.reasons.filter((r) => r.pause);
+      this.status = "paused"; this.pausedReasons = why.map((r) => r.code); this.lastError = `paused: ${why[0].message}`;
+      return { idle: true, paused: true, delayMs: this.cfg.pollMs * 6 };
+    }
+    if (this.status === "paused") { this.status = "starting"; this.pausedReasons = []; this.log.log && this.log.log("scanner: resource limits are back within bounds, resuming"); }
     let head;
     try { head = await this.rpc.blockNumber(); } catch (e) { return this.failure(e, null); }
     this.head = head; this.lastSuccessAt = this.now();
@@ -206,7 +222,7 @@ class AdaptiveScanner {
   sleep(ms) { return this.sleepImpl(ms); }
 
   snapshot() {
-    return { mode: "adaptive", status: this.status, batchCap: this.batchCap, head: this.head, lastError: this.lastError, failStreak: this.failStreak, lastSuccessAt: this.lastSuccessAt, lastTickMs: this.lastTickMs, aggregation: { failing: !!this.aggFailing, lastError: this.aggError || null }, integrity: { note: this.integrityNote || null }, metrics: { ...this.m, malformedReasons: { ...this.m.malformedReasons }, integrityReasons: { ...this.m.integrityReasons } }, rpc: { ...this.rpc.stats } };
+    return { mode: "adaptive", status: this.status, batchCap: this.batchCap, head: this.head, lastError: this.lastError, failStreak: this.failStreak, lastSuccessAt: this.lastSuccessAt, lastTickMs: this.lastTickMs, aggregation: { failing: !!this.aggFailing, lastError: this.aggError || null }, integrity: { note: this.integrityNote || null }, pausedReasons: this.pausedReasons, resource: this.resource ? { state: this.resource.state, hint: this.resource.hint || null, reasons: this.resource.reasons.map((r) => ({ code: r.code, message: r.message })), metrics: this.resource.metrics } : null, metrics: { ...this.m, malformedReasons: { ...this.m.malformedReasons }, integrityReasons: { ...this.m.integrityReasons } }, rpc: { ...this.rpc.stats } };
   }
 
   start() {

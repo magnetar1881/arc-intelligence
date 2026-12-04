@@ -45,10 +45,17 @@ function createApiRouter({ runtime }) {
     H.sendError(res, err);
   });
 
-  const usage = runtime.store ? new Usage({ store: runtime.store, salt: cfg.usage.salt }) : null;
-  const flushTimer = usage ? setInterval(() => usage.flushApi().catch(() => {}), 60000) : null;
-  if (flushTimer && flushTimer.unref) flushTimer.unref();
-  router.use((req, res, next) => { if (usage) res.on("finish", () => usage.countApi(res.statusCode)); next(); });
+  // The store may not exist yet when the router is created (the adaptive store opens asynchronously after the HTTP server is built).
+  // Usage analytics, the request counter and cache invalidation therefore attach when the runtime announces the store.
+  let usage = null, flushTimer = null;
+  const attachStore = (store) => {
+    usage = new Usage({ store, salt: cfg.usage.salt });
+    flushTimer = setInterval(() => usage.flushApi().catch(() => {}), 60000);
+    if (flushTimer.unref) flushTimer.unref();
+    store.onFinalized(() => cache.invalidate("")); // refresh aggregate caches after successful indexing
+  };
+  if (runtime.store) attachStore(runtime.store); else if (typeof runtime.onStoreReady === "function") runtime.onStoreReady(attachStore);
+  router.use((req, res, next) => { res.on("finish", () => { if (usage) usage.countApi(res.statusCode); }); next(); });
 
   router.use(H.cors);
   router.use((req, res, next) => {
@@ -61,7 +68,7 @@ function createApiRouter({ runtime }) {
     next();
   });
 
-  const ctx = { wrap, cache, runtime, legacyDb, needStore, cfg, limiter, usage, registerInvalidation: (fn) => fn && fn(cache) };
+  const ctx = { wrap, cache, runtime, legacyDb, needStore, cfg, limiter, getUsage: () => usage, registerInvalidation: (fn) => fn && fn(cache) };
   for (const mod of MODULES) mod.register(router, ctx);
 
   const docs = MODULES.flatMap((m) => m.docs || []);
@@ -70,10 +77,9 @@ function createApiRouter({ runtime }) {
 
   router.use((req, res) => H.sendError(res, new H.ApiError(404, "not_found", "Unknown endpoint")));
 
-  // refresh aggregate caches after successful indexing
-  const hook = () => cache.invalidate("");
-  if (runtime.store) runtime.store.onFinalized(hook);
-  router.cache = cache; router.limiter = limiter; router.docs = docs; router.usage = usage; router.close = async () => { if (flushTimer) clearInterval(flushTimer); if (usage) await usage.flushApi().catch(() => {}); if (legacyHandle) await legacyHandle.close(); };
+  router.cache = cache; router.limiter = limiter; router.docs = docs; router.getUsage = () => usage; Object.defineProperty(router, "usage", { get: () => usage }); // compat for callers that read router.usage
+  router.close = async () => { if (flushTimer) { clearInterval(flushTimer); flushTimer = null; } if (usage) await usage.flushApi().catch(() => {}); };
+  if (typeof runtime.onStop === "function") runtime.onStop(() => router.close());
   return router;
 }
 

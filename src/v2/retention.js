@@ -28,11 +28,19 @@ async function runRetention(store, cfg, now = Date.now()) {
                          WHERE q.block_number = v2_transfers.block_number AND q.tx_hash = v2_transfers.tx_hash AND q.log_index = v2_transfers.log_index
                            AND q.chain_id = v2_transfers.chain_id AND q.queued_at >= ?
                            AND EXISTS (SELECT 1 FROM v2_consumers c WHERE (q.mask & c.bit) != 0 AND q.seq > c.cursor_seq))
-       LIMIT ?`;
+       ORDER BY block_number, log_index LIMIT ?`; // ordered: the loss record and the DELETE below must see the identical set
   const params = [rawCutoff, pinSince, cfg.retention.batchRows];
   out.rawDeleted = await db.transaction(async (tx) => {
     const top = await tx.get(`SELECT MAX(block_number) b FROM (${candidates})`, params);
     if (!top || top.b === null || top.b === undefined) return 0;
+    // Rows about to be deleted that a consumer still has NOT processed (their pin exceeded the maximum age): record a durable
+    // processing-loss event for each, in the same transaction as the deletion. Nothing unprocessed is ever discarded silently.
+    await tx.run(
+      `INSERT OR IGNORE INTO v2_processing_loss (consumer, seq, chain_id, tx_hash, log_index, block_number, reason, detected_at)
+       SELECT c.name, q.seq, q.chain_id, q.tx_hash, q.log_index, q.block_number, 'retention_released_unprocessed_evidence_after_max_pin_age', ?
+       FROM (${candidates}) t
+       JOIN v2_consume_queue q ON q.block_number = t.block_number AND q.tx_hash = t.tx_hash AND q.log_index = t.log_index AND q.chain_id = t.chain_id
+       JOIN v2_consumers c ON (q.mask & c.bit) != 0 AND q.seq > c.cursor_seq`, [now, ...params]);
     const del = await tx.run(`DELETE FROM v2_transfers WHERE (chain_id, tx_hash, log_index) IN (SELECT chain_id, tx_hash, log_index FROM (${candidates}))`, params);
     if (del.changes > 0) {
       const prev = Number((await tx.get("SELECT v FROM v2_meta WHERE k = 'raw_deleted_through_block'") || { v: -1 }).v);
@@ -90,6 +98,16 @@ async function runRetention(store, cfg, now = Date.now()) {
       `DELETE FROM v2_group_active WHERE (group_key, day, address) IN (
          SELECT a.group_key, a.day, a.address FROM v2_group_active a JOIN v2_group_active_seals s ON s.group_key = a.group_key AND s.day = a.day LIMIT ?)`, [cfg.retention.batchRows])).changes;
   }
+  // 4. Long-term growth control for derived tables that nothing else prunes (never evidence, aggregates or alerts).
+  //    - boundary timestamps that no longer mark the start or end of a committed segment (the live end moves every tick);
+  //    - evidence-based signals older than RETENTION_SIGNALS_DAYS. Whale rows, security evidence, alerts and aggregates are kept.
+  out.boundariesDeleted = (await db.run(
+    `DELETE FROM v2_ledger_ts WHERE block_number IN (
+       SELECT t.block_number FROM v2_ledger_ts t
+       WHERE t.block_number NOT IN (SELECT start_block FROM v2_range_ledger) AND t.block_number NOT IN (SELECT end_block FROM v2_range_ledger)
+         AND t.block_number NOT IN (SELECT start_block FROM v2_scanner_gaps WHERE status = 'accepted') LIMIT ?)`, [cfg.retention.batchRows])).changes;
+  out.signalsDeleted = (await db.run(
+    "DELETE FROM v2_signals WHERE id IN (SELECT id FROM v2_signals WHERE created_at < ? LIMIT ?)", [now - cfg.retention.signalsDays * DAY_MS, cfg.retention.batchRows])).changes;
   return out;
 }
 

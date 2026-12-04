@@ -16,9 +16,10 @@ function tokenOk(req, expected) {
 }
 
 function register(router, ctx) {
-  const { wrap, cfg, usage } = ctx;
+  const { wrap, cfg } = ctx;
 
   router.post("/usage", express.json({ limit: "512b" }), wrap(async (req, res) => {
+    const usage = ctx.getUsage();
     if (!usage) throw new H.ApiError(503, "feature_disabled", "Usage analytics need the V2 database (adaptive mode).");
     try { await usage.record(req.body); } catch (e) { throw H.bad(e.message); }
     res.status(204).end();
@@ -26,6 +27,7 @@ function register(router, ctx) {
 
   router.get("/usage/summary", wrap(async (req, res) => {
     if (!tokenOk(req, cfg.api.opsToken)) throw new H.ApiError(404, "not_found", "Unknown endpoint"); // not public, same as diagnostics
+    const usage = ctx.getUsage();
     if (!usage) throw new H.ApiError(503, "feature_disabled", "Usage analytics need the V2 database (adaptive mode).");
     const days = H.intParam(req.query.days, { name: "days", min: 1, max: 90, dflt: 14 });
     H.sendData(res, { data: await usage.summary(days) }, { cache: "no-store", meta: { features: FEATURES } });

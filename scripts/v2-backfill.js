@@ -9,10 +9,8 @@ require("dotenv").config({ quiet: true });
 const { loadConfig } = require("../src/v2/config");
 const { Store } = require("../src/v2/store");
 const { createRpc } = require("../src/v2/rpc");
-const { AdaptiveScanner } = require("../src/v2/scanner");
-const T = require("../src/v2/transfer-core");
-const { freeBytes } = require("../src/v2/disk");
-const path = require("path");
+const { ResourceGuard } = require("../src/v2/resource-guard");
+const { runBackfill } = require("../src/v2/backfill");
 
 const HARD_MAX_BLOCKS = 200000;
 
@@ -33,25 +31,13 @@ async function main() {
 
   const store = await Store.open(cfg.db.path);
   const rpc = createRpc({ url: process.env.RPC_URL, timeoutMs: cfg.scanner.rpcTimeoutMs });
-  const scanner = new AdaptiveScanner({ rpc, store, config: cfg, log: console });
   try {
-    if ((await rpc.chainId()) !== 5042) throw new Error("RPC is not Arc mainnet (chain ID 5042)");
-    const head = await rpc.blockNumber();
-    if (to > head - cfg.scanner.headMargin) throw new Error("--to is beyond the safe chain head");
-    let done = 0;
-    for (const seg of await store.uncovered(store.db, from, to)) {
-      for (let s = seg.start; s <= seg.end; s += batch) {
-        if ((await freeBytes(path.dirname(cfg.db.path))) < cfg.disk.minFreeGiB * 1024 ** 3) throw new Error("free disk space below the safety threshold; stopping (resumable)");
-        const e = Math.min(seg.end, s + batch - 1);
-        const got = await rpc.getLogs({ fromBlock: s, toBlock: e, address: T.FILTER_ADDRESSES, topics: [T.TRANSFER_TOPIC] });
-        const r = await scanner.process(s, e, got.logs, { advance: false });
-        done += e - s + 1;
-        console.log(`backfilled ${s}-${e}: ${r.inserted} transfers`);
-        await scanner.postProcess();
-        await new Promise((res) => setTimeout(res, delayMs));
-      }
-    }
-    console.log(`done: ${done} new blocks processed (already committed segments were skipped)`);
+    const guard = new ResourceGuard({ dbPath: cfg.db.path, cfg });
+    const r = await runBackfill({ cfg, rpc, store, guard, from, to, batch, delayMs, log: console });
+    console.log(`done: ${r.done} new blocks processed (already committed segments were skipped)`);
+  } catch (e) {
+    if (e && e.code === "resource_paused") { console.error(`backfill paused by the resource guard: ${e.message}`); process.exitCode = 3; }
+    else throw e;
   } finally { await store.close(); }
 }
 

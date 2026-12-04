@@ -32,13 +32,12 @@ async function diskReport(dbPath, cfg) {
   };
 }
 
-// Growth since the baseline recorded when the V2 scanner first ran (the baseline is stored in v2_meta).
+// Kept for older callers. New code uses ResourceGuard (resource-guard.js), which enforces the limits.
 async function growthSinceBaseline(store, dbPath, cfg) {
-  const rep = await diskReport(dbPath, cfg);
-  let baseline = Number(await store.getMeta("db_baseline_bytes", "-1"));
-  if (baseline < 0) { baseline = rep.totalDbBytes; await store.setMeta("db_baseline_bytes", baseline); }
-  const growth = Math.max(0, rep.totalDbBytes - baseline);
-  return { ...rep, baselineBytes: baseline, growthBytes: growth, overBudget: growth > rep.growthBudgetBytes };
+  const { ResourceGuard } = require("./resource-guard");
+  const g = new ResourceGuard({ dbPath, cfg });
+  const c = await g.check(store);
+  return { ...(await diskReport(dbPath, cfg)), baselineBytes: c.metrics.baselineBytes, growthBytes: c.metrics.growthBytes, overBudget: c.reasons.some((r) => r.code === "growth_budget") };
 }
 
 module.exports = { diskReport, growthSinceBaseline, freeBytes };

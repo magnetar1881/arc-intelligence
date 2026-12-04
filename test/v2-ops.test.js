@@ -14,6 +14,7 @@ const { diskReport } = require("../src/v2/disk");
 const legacy = require("../src/v2/legacy");
 const { Db } = require("../src/v2/sqlite");
 const { V2Runtime } = require("../src/v2/runtime");
+const { ResourceGuard } = require("../src/v2/resource-guard");
 const { runShadow, assertIsolated } = require("../src/v2/shadow");
 const { loadConfig, ConfigError } = require("../src/v2/config");
 const storage = require("../scripts/lib/storage-estimate");
@@ -234,17 +235,22 @@ test("a shadow run writes only to its isolated database, leaves production untou
     const env = { SCANNER_MODE: "shadow", SCANNER_ENABLED: "true", SCANNER_START_BLOCK: "1", SHADOW_DB_PATH: path.join(t.dir, "shadow.db"), V2_DB_PATH: prod, SCANNER_POLL_MS: "1000" };
     const config = loadConfig(env);
     const rpc = new FakeRpc({ head: 20, logs: [big(5, 1), big(9, 2)] });
-    const report = await runShadow({ config, rpc, legacyDbPath: prod, productionDbPath: prod, log: { log() {}, error() {} }, durationMs: 400, sampleEveryMs: 100 });
+    const guard = new ResourceGuard({ dbPath: config.shadow.dbPath, cfg: config, statfs: async () => 2 ** 40 }); // the machine's real free space must not decide the test
+    const report = await runShadow({ config, rpc, legacyDbPath: prod, productionDbPath: prod, log: { log() {}, error() {} }, durationMs: 400, sampleEveryMs: 100, guard });
     assert.equal(report.productionWrites, 0);
     assert.equal(sha(prod), before);
     assert.ok(fs.existsSync(path.join(t.dir, "shadow.db")));
     assert.equal(report.scanner.metrics.transfers, 2);
     assert.ok(report.resources.shadowDbGrowthBytes >= 0 && report.resources.rssBytesEnd > 0);
-    assert.equal(report.comparison.matched, 1);
+    // Side level comparison (OUT = sender row, IN = recipient row), like the legacy feed: tx 1 matches on both sides, tx 777 is missing
+    // in the adaptive scanner (one side), and the adaptive scanner also saw tx 2 (two sides) that legacy never recorded.
+    assert.equal(report.comparison.matchedSides, 2);
     assert.equal(report.comparison.missingInAdaptive, 1);
-    assert.equal(report.comparison.onlyInAdaptive, 1); // the second adaptive transfer: expected, legacy samples blocks
-    assert.equal(report.comparison.directionMismatches, 0);
-    assert.equal(report.comparison.amountMismatches, 0);
+    assert.equal(report.comparison.onlyInAdaptive, 2);
+    assert.equal(report.comparison.exactAmountMatches, 2);
+    assert.equal(report.comparison.amountMismatches + report.comparison.assetMismatches + report.comparison.ambiguousMultiEventSides, 0);
+    assert.equal(report.cancelled, false);
+    assert.equal(report.resourceGuard.state, "ok");
   } finally { t.cleanup(); }
 });
 
