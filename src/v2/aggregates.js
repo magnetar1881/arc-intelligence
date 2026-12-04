@@ -10,8 +10,14 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 
 function utcDay(ts) { return new Date(ts * 1000).toISOString().slice(0, 10); }
 
+// Selection, computation, writes and the agg_state flip all happen in ONE transaction holding the write lock,
+// so two concurrent callers can never aggregate the same row twice (the second one sees agg_state = 1).
 async function applyDailyAggregates(store, limit) {
-  const rows = await store.db.all(
+  return store.db.transaction((tx) => applyInTx(store, tx, limit));
+}
+
+async function applyInTx(store, tx, limit) {
+  const rows = await tx.all(
     `SELECT chain_id, tx_hash, log_index, block_number, from_addr, to_addr, asset, raw_amount, decimals, kind, block_timestamp, provenance
      FROM v2_transfers WHERE agg_state = 0 AND block_timestamp IS NOT NULL ORDER BY block_number, log_index LIMIT ?`,
     [limit]
@@ -68,7 +74,7 @@ async function applyDailyAggregates(store, limit) {
     }
   }
 
-  await store.db.transaction(async (tx) => {
+  {
     for (const [k, m] of metrics) {
       const [day, asset, kind] = k.split("|");
       const cur = await tx.get("SELECT transfer_count, volume_raw, large_count FROM v2_daily_metrics WHERE day=? AND asset=? AND kind=?", [day, asset, kind]);
@@ -91,8 +97,11 @@ async function applyDailyAggregates(store, limit) {
       await tx.run("UPDATE v2_wallet_stats SET first_ts = CASE WHEN first_ts IS NULL OR ? < first_ts THEN ? ELSE first_ts END, last_ts = CASE WHEN last_ts IS NULL OR ? > last_ts THEN ? ELSE last_ts END WHERE wallet=? AND asset=?",
         [w.min, w.min, w.max, w.max, wallet, asset]);
     }
-    for (const r of rows) await tx.run("UPDATE v2_transfers SET agg_state = 1 WHERE chain_id=? AND tx_hash=? AND log_index=?", [r.chain_id, r.tx_hash, r.log_index]);
-  });
+    for (const r of rows) {
+      const res = await tx.run("UPDATE v2_transfers SET agg_state = 1 WHERE chain_id=? AND tx_hash=? AND log_index=? AND agg_state = 0", [r.chain_id, r.tx_hash, r.log_index]);
+      if (res.changes !== 1) throw new Error(`aggregation integrity: row ${r.tx_hash}:${r.log_index} was not pending (rolled back)`);
+    }
+  }
   return finalized;
 }
 

@@ -4,6 +4,8 @@
 
 const T = require("./transfer-core");
 
+const AGGREGATE_BATCH = 2000, AGGREGATE_MAX_PASSES = 10; // at most 20,000 rows per tick; the rest continues next tick
+
 class FatalScannerError extends Error {}
 
 class AdaptiveScanner {
@@ -15,7 +17,7 @@ class AdaptiveScanner {
     this.status = "starting"; this.running = false; this.failStreak = 0; this.loop = null;
     this.tsCache = new Map();
     this.head = null; this.lastSuccessAt = null; this.lastError = null; this.lastTickMs = null;
-    this.m = { ranges: 0, failedRanges: 0, transfers: 0, duplicates: 0, malformed: 0, malformedReasons: {}, erc20Twins: 0, erc20Unmatched: 0, ignoredZero: 0, ignoredSelf: 0, rpcErrors: 0, rateLimits: 0, rangeLimitHits: 0, whales: 0 };
+    this.m = { ranges: 0, failedRanges: 0, transfers: 0, duplicates: 0, malformed: 0, malformedReasons: {}, erc20Twins: 0, erc20Unmatched: 0, ignoredZero: 0, ignoredSelf: 0, rpcErrors: 0, aggregationFailures: 0, rateLimits: 0, rangeLimitHits: 0, whales: 0 };
   }
 
   async init() {
@@ -30,6 +32,7 @@ class AdaptiveScanner {
       await this.store.setMeta("coverage_started_at", Math.floor(this.now() / 1000));
       cp = start - 1;
     }
+    await this.drainAggregates(); // recover rows whose timestamps were persisted but whose aggregation never finished (crash, failure)
     return cp;
   }
 
@@ -122,7 +125,15 @@ class AdaptiveScanner {
     return { idle: true, failed: true, delayMs: this.backoffMs(this.failStreak) };
   }
 
+  // Two independent stages. Timestamp resolution needs the network; aggregation only needs the database, so it is
+  // drained on every call and cannot be starved by "no new timestamps to resolve" or by an earlier failure.
   async postProcess() {
+    await this.resolveTimestamps();
+    await this.drainAggregates();
+    if (this.aggFailing && this.status === "healthy") this.status = "degraded";
+  }
+
+  async resolveTimestamps() {
     for (let pass = 0; pass < 3; pass++) {
       const pending = await this.store.pendingTimestampBlocks(this.cfg.timestampBatch);
       if (!pending.length) break;
@@ -137,15 +148,29 @@ class AdaptiveScanner {
       const known = new Map(pending.filter((b) => this.tsCache.has(b)).map((b) => [b, this.tsCache.get(b)]));
       if (!known.size) break; // timestamps stay unknown (not guessed) until they can be resolved
       await this.store.setBlockTimestamps(known);
-      await this.store.applyAggregates();
       if (pending.length < this.cfg.timestampBatch) break;
+    }
+  }
+
+  async drainAggregates() {
+    const batch = AGGREGATE_BATCH;
+    for (let pass = 0; pass < AGGREGATE_MAX_PASSES; pass++) {
+      let n;
+      try { n = await this.store.applyAggregates(batch); }
+      catch (e) {
+        this.m.aggregationFailures += 1; this.aggFailing = true; this.aggError = String(e.message).slice(0, 200);
+        this.log.error && this.log.error(`scanner: aggregation failed, rows stay pending and will be retried (${this.aggError})`);
+        return;
+      }
+      this.aggFailing = false; this.aggError = null;
+      if (n < batch) return;
     }
   }
 
   sleep(ms) { return this.sleepImpl(ms); }
 
   snapshot() {
-    return { mode: "adaptive", status: this.status, batchCap: this.batchCap, head: this.head, lastError: this.lastError, failStreak: this.failStreak, lastSuccessAt: this.lastSuccessAt, lastTickMs: this.lastTickMs, metrics: { ...this.m, malformedReasons: { ...this.m.malformedReasons } }, rpc: { ...this.rpc.stats } };
+    return { mode: "adaptive", status: this.status, batchCap: this.batchCap, head: this.head, lastError: this.lastError, failStreak: this.failStreak, lastSuccessAt: this.lastSuccessAt, lastTickMs: this.lastTickMs, aggregation: { failing: !!this.aggFailing, lastError: this.aggError || null }, metrics: { ...this.m, malformedReasons: { ...this.m.malformedReasons } }, rpc: { ...this.rpc.stats } };
   }
 
   start() {

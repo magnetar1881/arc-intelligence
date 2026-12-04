@@ -179,10 +179,10 @@ test("a failing transaction rolls everything back and never advances the checkpo
   try {
     const { transfers } = canonicalOf([rawLog({ from: A, to: B, value: 150000n * U18, block: 10, index: 0 })]);
     await store.commitRange({ start: 10, end: 10, transfers: [] });
-    const original = store.db.run.bind(store.db);
-    store.db.run = (sql, params) => (/INSERT INTO v2_range_ledger/.test(sql) ? Promise.reject(new Error("disk full")) : original(sql, params));
+    // Inject a storage failure at the last step of the transaction (a SQLite trigger, as a full disk would).
+    await store.db.run("CREATE TRIGGER inject_failure BEFORE INSERT ON v2_range_ledger BEGIN SELECT RAISE(ABORT, 'disk full'); END");
     await assert.rejects(store.commitRange({ start: 11, end: 11, transfers: [{ ...transfers[0], blockNumber: 11 }] }), /disk full/);
-    store.db.run = original;
+    await store.db.run("DROP TRIGGER inject_failure");
     assert.equal(await store.getCheckpoint(), 10);
     assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_transfers")).n, 0);
     assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_wallet_stats")).n, 0);

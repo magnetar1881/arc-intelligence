@@ -27,7 +27,10 @@ class Store {
 
   static async open(path, opts = {}) {
     const db = await Db.open(path, opts);
-    if (!opts.readonly) await migrate(db);
+    if (!opts.readonly) {
+      await migrate(db);
+      if (path !== ":memory:" && opts.readers !== 0) await db.enableReaders(opts.readers || 2); // API reads never wait behind ingestion
+    }
     return new Store(db, opts);
   }
 
