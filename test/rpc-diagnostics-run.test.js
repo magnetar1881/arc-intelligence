@@ -168,7 +168,10 @@ test("storage measurement uses an isolated temporary database and cleans up afte
 
     assert.throws(() => assertIsolatedPath(prod, root), /refusing/);
     assert.throws(() => assertIsolatedPath(path.join(root, "data", "scratch.sqlite"), root), /refusing/);
-    assert.throws(() => assertIsolatedPath(path.join(process.cwd(), "scratch.sqlite"), process.cwd()), /refusing/);
+    // The working directory is only "outside the temporary directory" when the checkout is not itself under the system temp dir
+    // (for example a source archive extracted below /tmp). In that case the guard is right to accept it, so the check is skipped.
+    const cwdInsideTmp = path.resolve(process.cwd()).startsWith(path.resolve(os.tmpdir()) + path.sep);
+    if (!cwdInsideTmp) assert.throws(() => assertIsolatedPath(path.join(process.cwd(), "scratch.sqlite"), process.cwd()), /refusing/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

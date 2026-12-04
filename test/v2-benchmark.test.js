@@ -100,8 +100,11 @@ test("SIGTERM during a long run removes the temporary database", async () => {
 });
 
 test("generated reports are git-ignored and not tracked", () => {
-  const ign = spawnSync("git", ["check-ignore", "-q", "benchmark-report.json"], { cwd: ROOT });
-  assert.equal(ign.status, 0, "benchmark-report.json must be ignored");
-  const tracked = spawnSync("git", ["ls-files", "benchmark-report.json"], { cwd: ROOT, encoding: "utf8" });
-  assert.equal(tracked.stdout.trim(), "");
+  const inRepo = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: ROOT }).status === 0;
+  const ignoreFile = fs.readFileSync(path.join(ROOT, ".gitignore"), "utf8");
+  assert.match(ignoreFile, /^benchmark-report\*\.json$/m, ".gitignore lists the generated benchmark report");
+  assert.match(ignoreFile, /^rpc-diagnostics-report\*\.json$/m);
+  if (!inRepo) return; // an extracted source archive has no git metadata: the .gitignore content check above is all that can be verified
+  assert.equal(spawnSync("git", ["check-ignore", "-q", "benchmark-report.json"], { cwd: ROOT }).status, 0, "benchmark-report.json must be ignored");
+  assert.equal(spawnSync("git", ["ls-files", "benchmark-report.json"], { cwd: ROOT, encoding: "utf8" }).stdout.trim(), "");
 });

@@ -90,11 +90,17 @@ test("only an explicit, confirmed, audited operator action can rebaseline (CLI r
   } finally { await store.close(); t.cleanup(); }
 });
 
-test("the operator CLI reports a paused state with a non-zero exit code and a readable reason", async () => {
+test("the operator CLI reports a paused state with a non-zero exit code and a readable reason (injected disk probe, any machine)", async () => {
+  const { diskCli } = require("../src/v2/disk-cli");
   const t = tmpDir(); const file = path.join(t.dir, "v2.db"); const store = await Store.open(file); await store.close();
   try {
-    const r = spawnSync(process.execPath, ["scripts/v2-disk.js", "status"], { cwd: path.join(__dirname, ".."), env: { PATH: process.env.PATH, V2_DB_PATH: file, DISK_MIN_FREE_GIB: "1000" }, encoding: "utf8" });
-    assert.equal(r.status, 3, r.stderr); assert.match(r.stdout, /state: paused/); assert.match(r.stdout, /low_disk/); assert.match(r.stdout, /Nothing is deleted by Lensora/);
+    const run = async (statfs) => { const lines = []; const code = await diskCli({ argv: ["status"], env: { V2_DB_PATH: file }, statfs, out: (l) => lines.push(l), err: (l) => lines.push(l) }); return { code, text: lines.join("\n") }; };
+    const low = await run(async () => 1024);
+    assert.equal(low.code, 3); assert.match(low.text, /state: paused/); assert.match(low.text, /low_disk/); assert.match(low.text, /Nothing is deleted by Lensora/);
+    const broken = await run(async () => { throw new Error("EIO"); });
+    assert.equal(broken.code, 3); assert.match(broken.text, /disk_measurement_failed/); assert.match(broken.text, /fail closed/);
+    const fine = await run(async () => BIG);
+    assert.equal(fine.code, 0); assert.match(fine.text, /state: ok/);
   } finally { t.cleanup(); }
 });
 
