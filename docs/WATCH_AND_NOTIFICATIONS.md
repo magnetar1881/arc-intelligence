@@ -7,6 +7,10 @@
 - **Browser notification.** If you grant permission, the page can show a system notification. It works **only while the Watch page is open** in a browser tab.
 - **Server-side throttling state.** A small cooldown table (`v2_alert_state`) limits repeated Sentinel notification attempts. It never suppresses ingestion or alert creation.
 
+## Cursor semantics and expired cursors
+
+The cursor identifies an event (block, log index, transaction, side), not a transaction, and the first call without a cursor returns a starting position, not history. If you stay away longer than raw transfers are retained, the server answers `409 cursor_expired` with `resumeCursor`; the Watch page then tells you that some events could not be delivered and continues from the present. Events from historical backfills that land before your cursor are not delivered.
+
 ## What does not exist
 | Capability | Status | Reason |
 |---|---|---|

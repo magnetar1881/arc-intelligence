@@ -99,3 +99,30 @@ Limitations: while adaptive mode was active, the legacy tables (`whales`, `walle
 ## 9. Initial production configuration (recommended)
 
 Start with defaults and `SCANNER_MODE=legacy`, run shadow for 60 to 120 minutes, review the report, then adaptive with `SCANNER_BATCH_MAX=500`, `SCANNER_POLL_MS=5000`, `RETENTION_RAW_DAYS=7`, `DISK_MIN_FREE_GIB=5`. Enable protocol intelligence and Sentinel after adaptive is stable. Leave `V2_AI_ENABLED=false` until you want AI explanations (deterministic text works without it). Expected resource use is not claimed: see `docs/BENCHMARKS.md` for what was and was not measured.
+
+## 10. Resource limits, paused states and operator recovery (enforced)
+
+Lensora enforces its limits instead of only reporting them. The same guard applies to the live adaptive scanner, to shadow runs and to `npm run v2:backfill`.
+
+| Limit | Setting | What happens | How it recovers |
+|---|---|---|---|
+| Free disk space | `DISK_MIN_FREE_GIB` (default 5) | ingestion pauses before the next RPC request | automatically once space is free again; Lensora deletes nothing to make room |
+| Database growth | `DB_GROWTH_BUDGET_GIB` (default 5) | ingestion pauses at the budget (a warning appears at 90%) | retention frees pages inside the file and ingestion resumes by itself when growth falls below the budget; otherwise raise the budget, or after a backup and a manual `VACUUM` run `node scripts/v2-disk.js rebaseline --confirm` |
+| Disk measurement fails | none | the guard fails closed: ingestion stays paused | automatically as soon as free space can be measured again |
+| Missing growth baseline | none | ingestion stays paused | restart: the baseline is created before ingestion starts |
+
+Size means database file + WAL + SHM, minus pages SQLite already holds on its free list. `npm run v2:disk -- status [--tables]` prints the state and the exit code (0 ok, 3 paused) so a monitor can use it; `--tables` adds a per-table size list. `/api/v2/health` shows `paused`, and the protected diagnostics list the exact reasons and hints.
+
+**The growth baseline cannot be reset by restarting.** It is stored twice, in `v2_meta` and in `<database>.baseline.json` next to the database file (for example `data/whale.db.baseline.json`). Restarting never changes it. If one copy is deleted it is restored from the other; if they disagree the smaller (stricter) value is used; every repair or reset is appended to a history in `v2_meta`. **Include the `.baseline.json` file in your backups and never delete it.** The only way to move the baseline is `node scripts/v2-disk.js rebaseline --confirm`, which is audited.
+
+Tables that grow for as long as Lensora runs, and are not pruned automatically: wallet statistics (about one row per wallet that ever appeared), whale rows, security alerts and their history, protocol group aggregates, consumer dead letters. Everything else is bounded by retention (raw transfers 7 days, ops metrics 30, usage 120, signals 400, per-day address sets 35, boundary timestamps and consumer queue by construction). Review `v2-disk.js status --tables` monthly; the budget protects the disk if wallet statistics grow faster than planned. No automatic `VACUUM` is ever run.
+
+## 11. Integrity failures and processing-loss events
+
+- **A block range with a malformed, out-of-range or conflicting log is not committed.** The checkpoint stays, the range is retried with backoff, and `/api/v2/health` reports `degraded` with the block range. Zero-value and self transfers are intentionally ignored and are not failures. If an RPC provider keeps returning an unparseable record for specific blocks, change provider first; only if you are certain the node itself is wrong, list exactly those blocks in `SCANNER_ACCEPT_INTEGRITY_BLOCKS`. Accepted blocks are recorded, and coverage is never reported complete afterwards.
+- **Processing loss.** Sentinel and signal evaluation are durable. If unprocessed evidence reaches the maximum retention limit (twice `RETENTION_RAW_DAYS`), a permanent loss event is written in the same transaction as its release. Coverage then reports `securityEvaluationComplete` / `signalEvaluationComplete` as `false`, `/api/v2/sentinel/status` shows `evaluation.complete: false` with the affected block range, and `completeFromCoverageStart` stays `false`. The protected diagnostics list consumer lag, failures, dead letters and loss events. Fix the cause (a failing handler), then the consumer drains its queue; past losses stay recorded.
+- **Dead letters** keep the full payload in `v2_consume_dead` so rows can be reprocessed by hand; until then security evaluation is reported incomplete.
+
+## 12. Shutdown
+
+`SIGTERM` and `SIGINT` stop the runtime gracefully: usage counters are flushed, timers are cleared, a running shadow comparison is cancelled (its report says `cancelled`), the scanner finishes its current transaction, queued consumer work completes, and the databases are closed. PM2's default kill timeout is sufficient.

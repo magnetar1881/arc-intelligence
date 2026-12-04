@@ -59,3 +59,11 @@ Identity of a transfer is `(chain_id, tx_hash, log_index)`. Amounts are stored a
 - Retention deletes only aggregated raw rows older than the window. Whale rows, aggregates, security evidence and the ledger are kept. `VACUUM` is never run.
 - No LLM call exists on the scanner path.
 - External text (labels, incident titles, source notes) is validated, sanitized, and rendered as text only.
+
+## Concurrency, durability and limits (review remediation)
+
+- **One write lock, transaction handles, read connections.** `src/v2/sqlite.js` serializes every statement on the writer connection and hands each transaction its own handle; an unrelated statement can never join, or be rolled back with, someone else's transaction. API reads use separate read-only connections. Nested transactions are savepoints.
+- **Aggregation is a queue drain**, independent of timestamp resolution: rows with a known timestamp and `agg_state = 0` are selected, aggregated and flagged inside one transaction, so a crash or failure is recovered on the next tick and concurrent callers cannot count a row twice.
+- **Durable consumers.** Sentinel and the signal engine read a persistent queue (`v2_consume_queue`) with a cursor per consumer. A row is queued in the same transaction that finalizes it. Failures back off, a poison row is dead-lettered with its payload, retention pins only the exact unprocessed rows, and unprocessed evidence that reaches the maximum retention limit becomes a permanent `v2_processing_loss` event.
+- **Resource guard** (`resource-guard.js`): free disk, database growth budget and fail-closed measurement for the scanner, shadow runs and backfill, with a baseline stored twice and never reset by a restart.
+- **Startup order.** The HTTP server is built before the adaptive store exists; `runtime.onStoreReady` attaches usage analytics and cache invalidation before the first block is ingested, and `runtime.stop()` releases timers, scanner, consumers and databases.

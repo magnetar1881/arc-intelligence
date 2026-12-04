@@ -22,3 +22,11 @@ All existing variables are unchanged and keep their meaning: `RPC_URL`, `SCANNER
 - `npm run v2:migrate` (or adaptive/shadow start) creates `v2_*` tables and indexes only, using `IF NOT EXISTS`. The migration guard rejects any other statement. Re-running is a no-op.
 - Existing browser watchlists (`lensora_watches`) keep working; the Watch page reads the same list and caps it at 20.
 - Existing pageview counts keep their definition (unique IP, day and path) and are not labeled as unique users.
+
+## Changes made during the independent review remediation
+- `npm test` now runs `node --test test/*.test.js` (the previous glob only worked where Node expands it).
+- The two empty tracked files `arc-whale-alert@1.0.0` and `tsx` were removed from the repository root (0 bytes, never referenced).
+- Eight additive migrations now exist (`npm run v2:migrate -- --dry` lists them). Migrations 5 to 8 add the consumer queue, boundary timestamps, sealed address counts and processing-loss events; none touches a legacy table.
+- `GET /api/v2/flows/daily` rows now carry `status`, `coverageReason`, `activity` and `activeAddressesExact`; counts can be `null` for days without evidence. `GET /api/v2/watch/events` can answer `409 cursor_expired`.
+- New environment variables: `SCANNER_ACCEPT_INTEGRITY_BLOCKS` (empty by default) and `RETENTION_SIGNALS_DAYS`.
+- `docs/DEPENDENCY_AUDIT.md` documents the dependency findings. No dependency was upgraded.

@@ -102,3 +102,18 @@ test("a read-only handle opened by an early API request is closed when the adapt
     await rt.stop();
   } finally { await mock.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("shutdown cancels a running shadow comparison gracefully and writes no production data", async () => {
+  const dir = mk(), mock = await startMockRpc({ head: 60, logs: [whale(10, 1)] });
+  try {
+    const env = envFor(dir, mock.url, { SCANNER_MODE: "shadow", SHADOW_DB_PATH: path.join(dir, "shadow.db"), SHADOW_DURATION_MIN: "60" });
+    const rt = new V2Runtime({ env, log: quiet, statfs: async () => 2 ** 40 });
+    await rt.start();
+    assert.ok(rt.shadowPromise, "the shadow run started");
+    await wait(async () => fs.existsSync(path.join(dir, "shadow.db")));
+    const t0 = Date.now(); await rt.stop();
+    assert.ok(Date.now() - t0 < 5000, "a 60 minute run ended promptly at shutdown");
+    assert.ok(rt.shadowReport && rt.shadowReport.cancelled === true, "the report says it was cancelled");
+    assert.equal(fs.existsSync(path.join(dir, "v2.db")), false, "shadow mode never created the production V2 database");
+  } finally { await mock.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -107,3 +107,26 @@ test("the measured size includes the database file, the WAL and the SHM, minus p
     assert.equal((await new ResourceGuard({ dbPath: f, cfg: cfgOf() }).usage(failing)).usedBytes, 100_000 + 30_000 + 32_768, "a failed pragma makes the estimate more conservative, never smaller");
   } finally { t.cleanup(); }
 });
+
+test("the public health state names the real reason a limit paused ingestion", async () => {
+  const { computeCoverage, publicHealth } = require("../src/v2/health");
+  const c = await open();
+  try {
+    const cfg = cfgOf();
+    const cases = [
+      [async () => 1024, /below the 5\.00 GiB safety threshold/],
+      [async () => { throw new Error("EIO"); }, /could not be measured/],
+    ];
+    for (const [statfs, re] of cases) {
+      const sc = scannerFor(c, new FakeRpc({ head: 100 }), new ResourceGuard({ dbPath: c.file, cfg, statfs }));
+      await sc.init(); await sc.tick();
+      const rt = { config: cfg, mode: "adaptive", store: c.store, readStore: async () => c.store, scanner: sc };
+      const h = await publicHealth(rt);
+      assert.equal(h.state, "paused"); assert.match(h.reason, re);
+      assert.equal((await computeCoverage(rt)).completeFromCoverageStart, false);
+    }
+    const tight = new ResourceGuard({ dbPath: c.file, cfg, statfs: async () => BIG, budgetBytes: 1 });
+    const sc = scannerFor(c, new FakeRpc({ head: 100 }), tight); await sc.init(); await fill(c.store, 1, 20); await sc.tick();
+    assert.match((await publicHealth({ config: cfg, mode: "adaptive", store: c.store, readStore: async () => c.store, scanner: sc })).reason, /growth .* reached the .* budget/);
+  } finally { await c.close(); }
+});

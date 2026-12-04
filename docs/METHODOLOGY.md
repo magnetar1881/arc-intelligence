@@ -45,3 +45,25 @@ Signals never claim buying, selling, accumulation, coordination, insider activit
 
 ## Privacy limits
 Lensora does not deanonymize users, trace shielded or hidden transfers, infer hidden recipients or amounts, or claim knowledge of a destination beyond Arc. Usage statistics are anonymous browser sessions, not people; no IP or wallet addresses are stored.
+
+## Day completeness (Capital Flows)
+
+A UTC day is **complete** only when all of these hold; otherwise it is `partial` (a lower bound) or `missing` (no data) and no percentage change is ever reported for it:
+
+1. One contiguous committed block segment provably spans the whole day by **chain time**: a known block timestamp inside the segment is earlier than the day start and another is at or after the day end (timestamps never decrease, so any known point inside the segment is evidence).
+2. No stored transfer that may belong to that day is still waiting for its chain timestamp or for aggregation.
+3. No operator-accepted integrity exception may belong to that day.
+
+Today, the first day of coverage, a day split by scanner downtime or by a missing range, and a day with pending data are therefore never complete. **Zero activity is not missing data:** a complete day without transfers reports zero (`activity: none_observed`); a day without evidence reports `null`, never zero. Volumes are exact decimal strings at the asset's own scale (USDC 18, EURC 6) and are summed as integers; percentages use integer arithmetic.
+
+## Distinct active addresses
+
+Per-day address sets are large, so after the active-set retention (35 days) the distinct count is **sealed** in one atomic step and the set is pruned. A sealed count is authoritative; a half-pruned set can never change a reported number. A day sealed while it was not provably complete, or one that later receives backfilled data, is marked `exact: false` (a lower bound). Distinct counts cannot be merged across days once sets are compacted, so a cross-day total (for example for a protocol window) is withheld instead of undercounted.
+
+## Watch cursor
+
+Events are ordered by (block, log index, transaction, side), where side 0 is the sender row and side 1 the recipient row of a transfer, so both rows of one transfer are always delivered even with a page size of 1. The cursor, the wallet filter and the amount threshold are all applied in SQL before the page limit, and every request scans a bounded block window: a client that is far behind receives its events in several quick pages, and a hot wallet with many small transfers cannot hide a large one. If retention has already deleted the raw rows behind a cursor, the API answers `409 cursor_expired` with a resume point instead of pretending nothing was missed.
+
+## RPC integrity
+
+Every `eth_getLogs` response is validated before anything is stored: requested range, emitter, topic layout, data length, hashes, removed flag and event identity. A malformed, out-of-range or conflicting record blocks the whole range (the checkpoint cannot advance and the range is retried); exact duplicate events are counted as benign; zero-value and self transfers are an intentional, counted exclusion. Block responses are checked for the requested block number, a valid timestamp, a non-decreasing order, a sane maximum, and agreement with the block hash seen in the logs.

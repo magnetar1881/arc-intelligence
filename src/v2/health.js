@@ -20,7 +20,10 @@ function deriveState({ mode, enabled, hasStore, snap, lag, openGaps, diskLow, no
   if (mode === "shadow") return { state: "unavailable", reason: "shadow mode writes to an isolated database; production V2 data is not served" };
   if (!hasStore) return { state: "unavailable", reason: "the V2 database is not available" };
   if (snap && snap.status === "unavailable") return { state: "unavailable", reason: "the scanner refused to run (see operator logs)" };
-  if (diskLow || (snap && snap.status === "paused")) return { state: "paused", reason: "indexing is paused because free disk space is below the safety threshold" };
+  if (diskLow || (snap && snap.status === "paused")) {
+    const why = snap && snap.resource && Array.isArray(snap.resource.reasons) ? snap.resource.reasons.filter((r) => /disk|budget|baseline|resource/.test(r.code)).map((r) => r.message) : [];
+    return { state: "paused", reason: `indexing is paused by a resource limit${why.length ? `: ${why.join("; ")}` : ""}` };
+  }
   if (openGaps > 0 || (snap && (snap.status === "degraded" || snap.failStreak > 0))) return { state: "degraded", reason: openGaps > 0 ? `${openGaps} block range(s) are not yet indexed` : "recent RPC or database errors" };
   if (!snap || snap.status === "stopped" || snap.status === "starting" || (snap.lastSuccessAt && now - snap.lastSuccessAt > STALE_AFTER_MS)) return { state: "stale", reason: "no recent successful scan" };
   if (lag !== null && lag > CATCHUP_LAG_BLOCKS) return { state: "catching_up", reason: `${lag} blocks behind the chain head` };

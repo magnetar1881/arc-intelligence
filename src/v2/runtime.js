@@ -90,7 +90,8 @@ class V2Runtime {
     const cfg = this.config;
     const rpc = createRpc({ url: this.env.RPC_URL, timeoutMs: cfg.scanner.rpcTimeoutMs });
     this.log.log(`V2: shadow run started for ${cfg.shadow.durationMin} min into an isolated database`);
-    this.shadowPromise = runShadow({ config: cfg, rpc, legacyDbPath: cfg.db.path, productionDbPath: cfg.db.path, log: this.log })
+    this.shadowAbort = new AbortController(); // shutdown cancels a running shadow comparison gracefully instead of killing it mid-write
+    this.shadowPromise = runShadow({ config: cfg, rpc, legacyDbPath: cfg.db.path, productionDbPath: cfg.db.path, log: this.log, signal: this.shadowAbort.signal, ...(this.statfs ? { guard: new ResourceGuard({ dbPath: cfg.shadow.dbPath, cfg, statfs: this.statfs }) } : {}) })
       .then((report) => {
         this.shadowReport = report;
         const out = path.join(path.dirname(cfg.shadow.dbPath), "shadow-report.json");
@@ -175,6 +176,7 @@ class V2Runtime {
   async stop() {
     if (this.stopped) return;
     this.stopping = true;
+    if (this.shadowAbort) { this.shadowAbort.abort(); try { await this.shadowPromise; } catch (_) { /* reported by the run itself */ } }
     for (const cb of this.stopCallbacks.splice(0)) { try { await cb(); } catch (e) { this.log.error(`V2 stop callback failed: ${e.message}`); } }
     await this.releaseResources();
     this.stopped = true;
