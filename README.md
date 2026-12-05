@@ -86,14 +86,17 @@ Responses carry `meta.generatedAt`, pagination uses cursors, errors use `{"error
 
 ### Development and tests
 ```bash
-npm install
+npm ci                          # reproducible install (npm install also works)
 cp .env.example .env            # set RPC_URL
 node src/app.js                 # legacy mode; V2 pages and API are served too
-node --test test/*.test.js      # all automated tests (offline; temporary databases only)
+npm test                        # all automated tests (offline; temporary databases only; see docs/TESTING.md)
+node scripts/v2-disk.js status  # resource limits and growth baseline
 npm run v2:migrate -- --dry     # list pending additive migrations
 npm run v2:benchmark            # offline benchmark, see docs/BENCHMARKS.md
 npm run rpc:diagnostics         # read-only RPC capacity analysis (public RPC, bounded requests)
 ```
+Resource limits (free disk, database growth, fail-closed disk measurement) are enforced in adaptive mode, shadow runs and backfill; see `docs/DEPLOYMENT.md`. Dependency findings are analysed in `docs/DEPENDENCY_AUDIT.md`, and the review remediation in `docs/REMEDIATION_REPORT.md`.
+
 Operational requirements: Node.js 20+ (18.15 minimum), a writable `data/` directory, at least 5 GiB free disk when running adaptive mode, and one RPC endpoint that allows `eth_getLogs`.
 
 ## Roadmap

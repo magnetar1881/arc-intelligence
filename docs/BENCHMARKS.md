@@ -67,6 +67,37 @@ The hot-wallet profile scans a bounded number of that wallet's retained rows and
 
 Uncached figures use 10 samples, so their p95 is the maximum and only indicative. These are loopback latencies without TLS, Nginx or network distance.
 
+## Re-run after the independent review fixes
+
+The same script, the same arguments (one illustrative day of 300,000 events and a 5x burst) and the same sandbox were used a third time after the review remediation, on commit `5513983`. The first column is the previous full run (the original V2 benchmark with WAL sampling); the row counts and byte sizes are identical because the generator is deterministic (317,389 rows, 299,811 canonical transfers).
+
+| Metric | Before | After | Change |
+|---|---|---|---|
+| Wall time, ingestion day | 758 s | 727 s | -4.1% |
+| Insert throughput (rows/s) | 1,299 | 1,372 | +5.6% |
+| Aggregation throughput (rows/s) | 571 | 592 | +3.7% |
+| End to end (rows/s) | 396 | 413 | +4.3% |
+| Headroom over the 3.47 events/s needed | 114x | 118.9x | +4.3% |
+| Commit batch p50 / p95 / p99 / max | 67 / 81 / 90 / 123 ms | 63 / 77 / 86 / 114 ms | -4% to -7% |
+| Peak RSS (ingestion day / burst) | 104 / 139 MB | 113 / 147 MB | +9 / +8 MB |
+| Peak heap (ingestion day / burst) | 21 / 33 MB | 25 / 33 MB | +4 / 0 MB |
+| Peak WAL (ingestion day / burst) | 6.3 / 12.3 MB | 6.3 / 12.3 MB | identical |
+| Database file after one day / after burst | 269.6 / 284.6 MB | 269.6 / 284.6 MB | identical |
+| Raw transfer bytes per row (table plus indexes) | 825 | 825 | identical |
+| Burst throughput (rows/s) / commit p50 | 544 / 332 ms | 586 / 306 ms | +7.7% / -7.9% |
+| Projected raw 7 days / steady state | 1.73 / 2.1 GB | 1.73 / 2.1 GB | identical |
+| API whales, uncached p50 / p95 | 50.7 / 92.7 ms | 51.5 / 85.2 ms | within noise |
+| API hot wallet, uncached p50 / p95 | 95.4 / 110.3 ms | 87.3 / 94.1 ms | within noise |
+| API coverage, uncached p50 / p95 | 50.5 / 59.9 ms | 46.3 / 50.0 ms | within noise |
+| API daily flows, uncached p50 / p95 | 1.4 / 5.0 ms | 2.3 / 3.2 ms | see below |
+| API cached p50 (all four endpoints) | 0.4 to 1.1 ms | 0.3 to 1.0 ms | within noise |
+| Query `dailyFlows(14 days)` p50 / p95 | 0.48 / 0.55 ms | 1.32 / 1.81 ms | +175% / +229% |
+| Query `walletProfile` cold p95 | 1.19 ms | 1.57 ms | +32% (sub-2 ms) |
+
+**Reading it.** Throughput, memory, WAL, database size and storage are unchanged or marginally better: the isolation, aggregation and integrity changes did not slow the ingestion path. Earlier runs of this same script differed from each other by 8 to 10%, so changes of a few percent are noise. Two figures did get worse and are real: `dailyFlows` now also decides, for every day, whether it is complete (`day-coverage.js`), which costs about 1 ms more and still finishes under 2 ms; and peak RSS is about 9 MB higher, whose cause I did not isolate. Both are far inside the operational targets, which remain **unmeasured on the VPS**.
+
+**What this benchmark does not exercise** (do not read the table as covering it): the durable Sentinel and signal consumer queue (no consumer is registered in the script, so its write cost is not included; only transfers that interest a consumer are queued, which should be a small share, but it is unmeasured), the resource guard checks before each scan, retention and sealing, the real RPC path, and the day-completeness evidence (the script does not resolve block-boundary timestamps, so the day-coverage work measured here is not the production shape). Full report: not committed (`benchmark-report*.json` is ignored); the generated file was written outside the repository.
+
 ## Storage
 Measured after one day (299,811 rows), per object:
 

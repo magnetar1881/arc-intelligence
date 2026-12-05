@@ -2,10 +2,19 @@
 
 ## Run everything
 ```bash
-npm test                 # node --test test/*.test.js (offline, temporary databases only)
+npm ci                   # reproducible install from package-lock.json
+npm test                 # node --test test/*.test.js (offline, temporary databases only, about 40 seconds)
 npm run v2:benchmark     # separate, takes about 12 minutes at the default density
 ```
 No test calls the Arc RPC, a wallet, a Circle API or any external service. Tests that start the real application copy the source tree into a temporary directory first, so the repository's `data/whale.db` is never opened.
+
+**Portability.** The suite runs from an extracted archive without `.git`, from any directory (including under the system temp directory) and on a machine with little free disk space: tests that need disk-space behaviour inject their own probe. Only two checks need git history (the pre-V2 base commit `1f84cce`): that Swap, Peach, Bridge, Send and wallet-signing files are byte-identical, and that the CSP `connect-src` is unchanged. Without that commit they are reported as **skipped with the reason** ("base commit 1f84cce is not available"), never as passed. Verified in a clean `npm ci` copy: 289 tests, 287 passed, 0 failed, those 2 skipped; the repository itself runs 291 with 0 skipped.
+
+**Finding a hanging test.** Run each file under its own limit and look at the exit code:
+```bash
+for f in test/*.test.js; do timeout 90 node --test "$f" >/tmp/one.log 2>&1 || echo "FAILED OR HUNG ($?): $f"; done
+```
+Exit code 124 means the file hit the limit. With npm 11 or newer, install scripts of dependencies need approval (`npm install-scripts approve <pkg>`); only `esbuild`, used to rebuild the browser bundles, is affected, `sqlite3` ships a prebuilt binary and the tests do not need either.
 
 ## What the automated tests cover
 | Area | Files | What is exercised |
@@ -23,6 +32,7 @@ No test calls the Arc RPC, a wallet, a Circle API or any external service. Tests
 | Application | `app-smoke.test.js`, `visitors-endpoint.test.js` | Real server: every page and route, execute routes 403, byte-identical transaction files against the base commit, headers, privacy metadata |
 | Errors | `v2-safe-errors.test.js` | No stack traces or internal text reach clients |
 | Benchmark | `v2-benchmark.test.js` | Generator, report completeness, cleanup on SIGTERM |
+| Review remediation | `v2-sqlite-isolation`, `v2-aggregation-recovery`, `v2-integrity`, `v2-consumers`, `v2-watch-cursor`, `v2-flow-coverage`, `v2-retention-stats`, `v2-resource-guard`, `v2-resource-baseline`, `v2-processing-loss`, `v2-shadow-isolation`, `v2-startup`, `v2-audit-analysis` `.test.js` | One file per finding: transaction isolation, exactly-once aggregation and crash recovery, RPC integrity, durable consumers, watch cursor, day completeness, sealed address counts, resource limits in every mode, persistent baseline, loss events, shadow isolation and cancellation, the real startup order |
 
 ## Not covered, and why
 - **Real browser.** The sandbox has no browser binary and no way to install system libraries. The pages are tested by executing their real scripts in a DOM stub, which checks rendering logic and API shapes but not layout, CSS, focus handling, responsive behaviour, wallet popups or the browser Notification prompt.
