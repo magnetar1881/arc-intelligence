@@ -269,7 +269,7 @@ body{overflow-x:hidden}
 <body>
 
 <header>
-  <a class="logo" href="/"><div class="logo-dot"></div>Arc Intelligence</a>
+  <a class="logo" href="/"><div class="logo-dot"></div>Lensora</a>
   <div class="h-right">
     <div class="badge-live">● LIVE</div>
     <a href="/daily" style="font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;padding:6px 10px;border-radius:6px;transition:color .15s" onmouseover="this.style.color='var(--blue3)'" onmouseout="this.style.color='var(--text3)'">Daily</a>
@@ -298,6 +298,19 @@ body{overflow-x:hidden}
     <button class="btn-ask" onclick="document.getElementById('ask-arc-section').scrollIntoView({behavior:'smooth'})">Ask</button>
   </div>
 </header>
+<style>
+.l-intel{display:flex;gap:2px;flex-wrap:wrap;padding:8px 24px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.l-intel a{font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;padding:6px 10px;border-radius:6px}
+.l-intel a:hover{color:var(--text);background:var(--bg3)}
+#v2-strip{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 24px;padding:8px 0;font-size:12px;color:var(--text2)}
+#v2-strip .pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;border:1px solid var(--border);text-transform:uppercase}
+#v2-strip .pill.healthy{color:var(--green);border-color:var(--green)}#v2-strip .pill.catching_up,#v2-strip .pill.stale,#v2-strip .pill.paused{color:var(--amber);border-color:var(--amber)}#v2-strip .pill.degraded,#v2-strip .pill.unavailable{color:#ef4444;border-color:#ef4444}
+@media(max-width:700px){.l-intel{padding:6px 12px}#v2-strip{margin:0 12px}}
+</style>
+<nav class="l-intel" aria-label="Intelligence">
+  <a href="/" aria-current="page">Overview</a><a href="/whale-radar">Whale Radar</a><a href="/capital-flows">Capital Flows</a><a href="/wallet-intelligence">Wallet Intelligence</a><a href="/protocols">Protocols</a><a href="/sentinel">Sentinel</a><a href="/watch">Watch</a><a href="/developers">Developer API</a><a href="/methodology">Methodology</a>
+</nav>
+<div id="v2-strip" aria-live="polite">Checking data coverage…</div>
 
 <div class="page">
 
@@ -1354,5 +1367,7 @@ window.updateWalletUI = function(address){
 };
 if (typeof connectedWallet === 'string' && connectedWallet) loadMyWallet(connectedWallet);
 </script>
+<script src="/v2.js"></script>
+<script>(function(){try{if(window.L&&document.getElementById("v2-strip")){L.banner(document.getElementById("v2-strip"));L.ping("overview");}}catch(_){}})();</script>
 </body>
 </html>

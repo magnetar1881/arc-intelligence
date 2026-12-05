@@ -9,7 +9,12 @@
     "dev": "node --watch src/app.js",
     "scanner": "SCANNER_ENABLED=true node src/app.js",
     "create-wallet": "tsx --env-file=.env create-wallet.ts",
-    "test": "node --test test/**/*.test.js"
+    "rpc:diagnostics": "node scripts/rpc-diagnostics.js",
+    "v2:migrate": "node scripts/v2-migrate.js",
+    "v2:backfill": "node scripts/v2-backfill.js",
+    "v2:benchmark": "node scripts/v2-benchmark.js",
+    "test": "node --test test/*.test.js",
+    "v2:disk": "node scripts/v2-disk.js"
   },
   "keywords": [
     "arc",

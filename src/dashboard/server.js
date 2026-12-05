@@ -55,18 +55,41 @@ app.use((req, res, next) => {
     ].join("; ")
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
   next();
 });
 
+// Server errors reach clients as short codes only; details are logged with URLs redacted.
+const { sanitizeErrorBodies, errorHandler } = require("../v2/safe-errors");
+app.use(sanitizeErrorBodies());
+
 // Static dosyalar
 app.use(express.static(path.join(__dirname, "../../public")));
-app.use(express.json());
+app.use(express.json({ limit: "32kb" }));
+
+// Lensora V2: versioned, read-only intelligence API (only when started through src/app.js)
+const v2Runtime = require("../v2/instance").getRuntime();
+if (v2Runtime) {
+  app.use("/api/v2", require("../v2/api").createApiRouter({ runtime: v2Runtime }));
+}
 
 // ========================
 // API: son whale işlemleri
 // ========================
-app.get("/api/whales", (req, res) => {
+app.get("/api/whales", async (req, res, next) => {
   const limit = Math.min(parseInt(req.query.limit) || 20, 100);
+  if (v2Runtime && v2Runtime.mode === "adaptive" && v2Runtime.store) {
+    try {
+      const { compatWhales } = require("../v2/compat");
+      const legacy = await require("../v2/legacy-handle").get(v2Runtime);
+      return res.json(await compatWhales(v2Runtime.store, legacy, limit));
+    } catch (e) { console.error("compat whales fallback:", e.message); }
+  }
+  return legacyWhales(req, res, limit);
+});
+
+function legacyWhales(req, res, limit) {
   // One row per txHash: pick the wallet/type from the row with MAX(amount)
   // to avoid double-counting IN + OUT legs of the same transfer.
   db.all(
@@ -87,7 +110,7 @@ app.get("/api/whales", (req, res) => {
       res.json(rows);
     }
   );
-});
+}
 
 // ========================
 // API: top cüzdanlar
@@ -805,6 +828,14 @@ app.get("/bridge", (req, res) => {
   res.sendFile(path.join(__dirname, "../../public/bridge.html"));
 });
 
+// Lensora V2 intelligence pages (static HTML, data comes from /api/v2)
+for (const page of ["whale-radar", "capital-flows", "wallet-intelligence", "protocols", "sentinel", "watch", "developers", "methodology"]) {
+  app.get("/" + page, (req, res) => {
+    trackView(req);
+    res.sendFile(path.join(__dirname, "../../public/" + page + ".html"));
+  });
+}
+
 app.get("/wallets/:address", (req, res) => {
   trackView(req);
   res.sendFile(path.join(__dirname, "../../public/wallet.html"));
@@ -1258,7 +1289,11 @@ app.get("/api/stats/visitors", (req, res) => {
     })
   ];
   Promise.all(queries)
-    .then(([daily, weekly, monthly]) => res.json({ daily, weekly, monthly }))
+    .then(([daily, weekly, monthly]) => res.json({
+      daily, weekly, monthly,
+      unit: "distinct IP addresses seen in page views",
+      note: "Approximate. An IP address is not a verified unique person: shared networks merge people and mobile networks split them. See /api/v2/usage/summary for anonymous session counts."
+    }))
     .catch(err => res.status(500).json({ error: err.message }));
 });
 
@@ -1347,6 +1382,8 @@ app.get("/api/indexed", (req, res) => {
     }
   );
 });
+
+app.use(errorHandler());
 
 app.listen(PORT, () => {
   console.log(`🌐 Dashboard: http://localhost:${PORT}`);

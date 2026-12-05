@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Whale Radar — USDC and EURC transfers of 100,000+ on Arc | Lensora</title>
+<meta name="description" content="Lensora Whale Radar lists USDC and EURC transfers of 100,000 units or more on Arc mainnet (chain ID 5042), one row per wallet side, with exact amounts and an explicit coverage status.">
+<link rel="canonical" href="https://lensora.xyz/whale-radar">
+<meta property="og:title" content="Whale Radar | Lensora"><meta property="og:description" content="Large USDC and EURC transfers on Arc mainnet with exact amounts and stated coverage."><meta property="og:url" content="https://lensora.xyz/whale-radar"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Whale Radar</h1>
+  <p class="sub">USDC and EURC transfers of 100,000 units or more on Arc mainnet. Each transfer appears as an OUT row for the sender and an IN row for the recipient. Mint and burn are separate and hidden by default.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <div class="filters" role="group" aria-label="Filters">
+    <label>Asset <select id="f-asset"><option value="">All</option><option>USDC</option><option>EURC</option></select></label>
+    <label>Direction <select id="f-dir"><option value="">IN and OUT</option><option>IN</option><option>OUT</option></select></label>
+    <label>Wallet <input type="text" id="f-wallet" placeholder="0x… (optional)" size="26" maxlength="42"/></label>
+    <label><input type="checkbox" id="f-mb"/> Include mint and burn</label>
+    <button class="btn primary" id="apply">Apply</button>
+  </div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <caption class="note" style="text-align:left;padding:8px 14px">Times are UTC. Amounts are exact.</caption>
+    <thead><tr><th>Time</th><th>Asset</th><th>Dir</th><th>Amount</th><th>Wallet</th><th>Counterparty</th><th>Kind</th><th>Tx</th></tr></thead>
+    <tbody id="rows"></tbody></table></div><div id="status"></div></div>
+  <button class="btn" id="more" hidden>Load more</button>
+  <p class="note" style="margin-top:14px">Coverage: Lensora indexes from its start block forward. Rows marked <em>legacy</em> come from the earlier sampling scanner and may be incomplete.</p>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var cursor = null, E = L.el, rows = document.getElementById("rows"), status = document.getElementById("status"), more = document.getElementById("more");
+  L.page("/whale-radar", "whale_radar"); L.banner(document.getElementById("banner"));
+
+  function addRow(r) {
+    var dir = E("td", { class: "mono " + (r.direction === "IN" ? "in" : "out"), text: r.direction });
+    rows.appendChild(E("tr", {}, [E("td", { class: "mono", text: L.fmtTime(r.timestamp) }), E("td", { text: r.asset }), dir, E("td", { class: "mono", text: L.fmtAmt(r.amount) }),
+      E("td", {}, [L.link(L.explorerAddr(r.wallet), L.short(r.wallet))]), E("td", {}, [r.counterparty ? L.link(L.explorerAddr(r.counterparty), L.short(r.counterparty)) : E("span", { class: "note", text: "-" })]),
+      E("td", {}, [E("span", { class: "tag", text: String(r.kind || "TRANSFER").toLowerCase() }), r.coverage === "legacy_partial" ? E("span", { class: "tag", text: "legacy" }) : null]),
+      E("td", {}, [L.link(L.explorerTx(r.txHash), L.short(r.txHash))])]));
+  }
+
+  function load(reset) {
+    if (reset) { rows.textContent = ""; cursor = null; }
+    L.state(status, "info", "Loading…"); more.hidden = true;
+    var q = new URLSearchParams({ limit: "25" });
+    var a = document.getElementById("f-asset").value, d = document.getElementById("f-dir").value, w = document.getElementById("f-wallet").value.trim();
+    if (a) q.set("asset", a); if (d) q.set("direction", d); if (w) q.set("wallet", w);
+    if (document.getElementById("f-mb").checked) q.set("include_mint_burn", "1");
+    if (cursor) q.set("cursor", cursor);
+    q.set("include_legacy", "1");
+    L.api("/whales?" + q.toString()).then(function (r) {
+      status.textContent = "";
+      if (!r.ok) { L.state(status, "error", r.status === 503 ? "Indexed V2 data is not available yet. " + L.errText(r) : r.status === 400 ? "Check the filters: " + L.errText(r) : L.errText(r)); return; }
+      var d = r.body.data || [];
+      d.forEach(addRow);
+      (r.body.legacy || []).forEach(addRow);
+      cursor = r.body.page && r.body.page.nextCursor;
+      more.hidden = !(r.body.page && r.body.page.hasMore);
+      if (!rows.children.length) L.state(status, "empty", "No transfers match yet. Nothing is shown unless it was observed on chain.");
+      if (r.body.meta && r.body.meta.stale) status.appendChild(E("div", { class: "note", style: "padding:8px 14px", text: "Showing cached data (stale)." }));
+    });
+  }
+  document.getElementById("apply").addEventListener("click", function () { load(true); });
+  more.addEventListener("click", function () { load(false); });
+  load(true);
+})();
+</script>
+</body>
+</html>

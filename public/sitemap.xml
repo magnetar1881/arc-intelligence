@@ -4,4 +4,12 @@
   <url><loc>https://lensora.xyz/daily</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://lensora.xyz/whales</loc><changefreq>always</changefreq><priority>0.9</priority></url>
   <url><loc>https://lensora.xyz/wallets</loc><changefreq>hourly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://lensora.xyz/whale-radar</loc><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://lensora.xyz/capital-flows</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lensora.xyz/wallet-intelligence</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://lensora.xyz/protocols</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://lensora.xyz/sentinel</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lensora.xyz/watch</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lensora.xyz/developers</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://lensora.xyz/methodology</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
 </urlset>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Capital Flows — USDC and EURC activity on Arc by UTC day | Lensora</title>
+<meta name="description" content="Daily USDC and EURC transfer counts and volumes on Arc mainnet in UTC days, with mint and burn kept separate and incomplete days clearly marked.">
+<link rel="canonical" href="https://lensora.xyz/capital-flows">
+<meta property="og:title" content="Capital Flows | Lensora"><meta property="og:description" content="Daily stablecoin transfer activity on Arc, UTC days, honest coverage."><meta property="og:url" content="https://lensora.xyz/capital-flows"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Capital Flows</h1>
+  <p class="sub">Observed USDC and EURC transfer activity on Arc, grouped by UTC day. Assets are never added together. Mint and burn are issuer operations and are shown separately from transfers. This is gross transfer volume, not net capital movement between chains.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <h2>Latest comparison (UTC days)</h2>
+  <div id="summary" class="grid"></div>
+  <h2>Daily activity</h2>
+  <div class="filters"><label>Range <select id="days"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+    <label>Asset <select id="asset"><option value="">All</option><option>USDC</option><option>EURC</option></select></label></div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <thead><tr><th>UTC day</th><th>Asset</th><th>Transfers</th><th>Volume</th><th>Large (100k+)</th><th>Mint</th><th>Burn</th><th>Active addresses</th><th>Day</th></tr></thead>
+    <tbody id="rows"></tbody></table></div><div id="status"></div></div>
+  <h2>Verified protocol and label groups</h2>
+  <div class="filters"><label>Group <select id="group"><option value="">Select…</option></select></label></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>UTC day</th><th>Asset</th><th>Observed inflow</th><th>Observed outflow</th><th>Net observed</th><th>Interacting addresses</th></tr></thead><tbody id="grows"></tbody></table></div><div id="gstatus"><div class="state">Choose a group above. Groups contain only addresses from official sources; transfers inside one group are excluded.</div></div></div>
+  <p class="note">A day is <em>complete</em> only when indexed blocks provably span the whole UTC day. <em>Partial</em> days (today, the first day of coverage, a day split by downtime or a missing range, or a day with pending data) show lower bounds and are never compared. <em>No data</em> means nothing was indexed for that day: it is not zero activity. Active addresses are counted within Lensora's indexed coverage.</p>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var E = L.el; L.page("/capital-flows", "capital_flows"); L.banner(document.getElementById("banner"));
+  var rows = document.getElementById("rows"), status = document.getElementById("status");
+
+  function loadSummary() {
+    var box = document.getElementById("summary");
+    L.api("/flows/summary").then(function (r) {
+      box.textContent = "";
+      if (!r.ok) { box.appendChild(E("div", { class: "state error", text: L.errText(r) })); return; }
+      var d = r.body.data || {}; var any = false;
+      ["USDC", "EURC"].forEach(function (asset) {
+        var x = d[asset]; if (!x || !x.day) return; any = true;
+        var note = x.day.count + " transfers on " + x.day.latestCompleteDay + (x.day.comparable ? ", " + (x.day.countChangePct == null ? "no prior-day baseline" : x.day.countChangePct + "% vs the previous day") : ", comparison not shown (incomplete data)");
+        box.appendChild(E("div", { class: "stat" }, [E("span", { text: asset + " latest complete UTC day" }), E("b", { text: L.fmtAmt(x.day.volume) }), E("div", { class: "note", text: note })]));
+        box.appendChild(E("div", { class: "stat" }, [E("span", { text: asset + " last 7 UTC days" }), E("b", { text: L.fmtAmt(x.week.volume) }), E("div", { class: "note", text: x.week.count + " transfers" + (x.week.comparable ? "" : ", week comparison not shown (incomplete data)") })]));
+      });
+      if (!any) box.appendChild(E("div", { class: "state", text: "No complete UTC day has been indexed yet, so no comparison is shown." }));
+    });
+  }
+
+  function loadDaily() {
+    L.state(status, "info", "Loading…"); rows.textContent = "";
+    var q = new URLSearchParams({ days: document.getElementById("days").value }); var a = document.getElementById("asset").value; if (a) q.set("asset", a);
+    L.api("/flows/daily?" + q).then(function (r) {
+      status.textContent = "";
+      if (!r.ok) { L.state(status, "error", L.errText(r)); return; }
+      var d = r.body.data || [];
+      if (!d.length) { L.state(status, "empty", "No daily data yet. Daily figures appear after the indexer has resolved block timestamps."); return; }
+      // Unknown is not zero: a day without evidence shows "no data" and a partially covered day is marked as a lower bound.
+      var num = function (v) { return v == null ? "no data" : String(v); };
+      var amt = function (v) { return v == null ? "no data" : L.fmtAmt(v); };
+      var pair = function (b) { return b.count == null ? "no data" : b.count + " / " + L.fmtAmt(b.volume); };
+      var label = { complete: "complete", partial: "partial (lower bound)", missing: "no data" };
+      d.slice().reverse().forEach(function (x) {
+        rows.appendChild(E("tr", {}, [E("td", { class: "mono", text: x.day }), E("td", { text: x.asset }), E("td", { class: "mono", text: num(x.transfers.count) }), E("td", { class: "mono", text: amt(x.transfers.volume) }),
+          E("td", { class: "mono", text: num(x.largeTransfers) }), E("td", { class: "mono", text: pair(x.mint) }), E("td", { class: "mono", text: pair(x.burn) }),
+          E("td", { class: "mono", text: x.activeAddresses == null ? "n/a" : String(x.activeAddresses) }),
+          E("td", {}, [E("span", { class: "tag", title: x.coverageReason || (x.activity === "none_observed" ? "complete day, no transfers observed" : ""), text: label[x.status] || x.status })])]));
+      });
+    });
+  }
+
+  function loadGroups() {
+    L.api("/protocols").then(function (r) {
+      var sel = document.getElementById("group");
+      if (r.ok && r.body.data) r.body.data.forEach(function (p) { sel.appendChild(E("option", { value: "protocol:" + p.id, text: p.name + " (" + p.category + ")" })); });
+    });
+    document.getElementById("group").addEventListener("change", function () {
+      var g = this.value, box = document.getElementById("gstatus"), tb = document.getElementById("grows"); tb.textContent = "";
+      if (!g) return; L.state(box, "info", "Loading…");
+      L.api("/flows/groups/" + encodeURIComponent(g) + "?days=14").then(function (r) {
+        box.textContent = "";
+        if (!r.ok) { L.state(box, "error", L.errText(r)); return; }
+        var d = r.body.data || [];
+        if (!d.length) { L.state(box, "empty", "No observed flows for this group in the selected range."); return; }
+        d.forEach(function (x) { tb.appendChild(E("tr", {}, [E("td", { class: "mono", text: x.day }), E("td", { text: x.asset }), E("td", { class: "mono in", text: L.fmtAmt(x.incoming.amount) }), E("td", { class: "mono out", text: L.fmtAmt(x.outgoing.amount) }), E("td", { class: "mono", text: L.fmtAmt(x.netObservedFlow) }), E("td", { class: "mono", text: x.uniqueInteractingAddresses == null ? "n/a" : String(x.uniqueInteractingAddresses) })])); });
+      });
+    });
+  }
+  document.getElementById("days").addEventListener("change", loadDaily); document.getElementById("asset").addEventListener("change", loadDaily);
+  loadSummary(); loadDaily(); loadGroups();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+"use strict";
+// Optional, explicitly initiated, bounded, resumable, idempotent historical backfill.
+// It never starts automatically and never scans unbounded history.
+//   npm run v2:backfill -- --from 33900000 --to 33910000 [--batch 250] [--delay-ms 1000] [--max-blocks 50000]
+// Re-running the same range is a no-op for committed segments (range ledger), so it can be resumed safely.
+
+require("dotenv").config({ quiet: true });
+const { loadConfig } = require("../src/v2/config");
+const { Store } = require("../src/v2/store");
+const { createRpc } = require("../src/v2/rpc");
+const { ResourceGuard } = require("../src/v2/resource-guard");
+const { runBackfill } = require("../src/v2/backfill");
+
+const HARD_MAX_BLOCKS = 200000;
+
+function arg(name, def) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 ? process.argv[i + 1] : def;
+}
+
+async function main() {
+  const cfg = loadConfig();
+  const from = Number(arg("from")), to = Number(arg("to"));
+  const batch = Math.min(Number(arg("batch", 250)), cfg.scanner.batchMax);
+  const delayMs = Math.max(500, Number(arg("delay-ms", 1000)));
+  const maxBlocks = Math.min(Number(arg("max-blocks", 50000)), HARD_MAX_BLOCKS);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) throw new Error("--from and --to must be integers with from <= to");
+  if (to - from + 1 > maxBlocks) throw new Error(`range of ${to - from + 1} blocks exceeds the bound of ${maxBlocks}; split it or raise --max-blocks (hard cap ${HARD_MAX_BLOCKS})`);
+  if (!process.env.RPC_URL) throw new Error("RPC_URL is not set");
+
+  const store = await Store.open(cfg.db.path);
+  const rpc = createRpc({ url: process.env.RPC_URL, timeoutMs: cfg.scanner.rpcTimeoutMs });
+  try {
+    const guard = new ResourceGuard({ dbPath: cfg.db.path, cfg });
+    const r = await runBackfill({ cfg, rpc, store, guard, from, to, batch, delayMs, log: console });
+    console.log(`done: ${r.done} new blocks processed (already committed segments were skipped)`);
+  } catch (e) {
+    if (e && e.code === "resource_paused") { console.error(`backfill paused by the resource guard: ${e.message}`); process.exitCode = 3; }
+    else throw e;
+  } finally { await store.close(); }
+}
+
+main().catch((e) => { console.error("backfill stopped:", e.message.replace(/https?:\/\/\S+/g, "[url]")); process.exit(1); });

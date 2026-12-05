@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Protocols — verified protocol activity on Arc | Lensora</title>
+<meta name="description" content="Observed USDC and EURC activity of protocol contracts on Arc whose addresses come from official documentation. Transfer activity only: not TVL, liquidity or protocol health.">
+<link rel="canonical" href="https://lensora.xyz/protocols">
+<meta property="og:title" content="Protocols | Lensora"><meta property="og:description" content="Verified protocol addresses and their observed stablecoin activity on Arc."><meta property="og:url" content="https://lensora.xyz/protocols"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Protocols</h1>
+  <p class="sub">Only protocols whose contract addresses are published in official documentation are listed, each with its source. Activity shown is the observed USDC and EURC transfer activity of those registered addresses. It is not TVL, liquidity, revenue or a statement about protocol health, and activity through unregistered contracts is not included.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <div id="list"></div>
+  <div id="detail"></div>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var E = L.el, list = document.getElementById("list"), detail = document.getElementById("detail"); L.page("/protocols", "protocols"); L.banner(document.getElementById("banner"));
+
+  function show(id) {
+    L.state(detail, "info", "Loading…");
+    L.api("/protocols/" + encodeURIComponent(id) + "?days=14").then(function (r) {
+      if (!r.ok) { L.state(detail, "error", L.errText(r)); return; }
+      var d = r.body.data, p = d.protocol; detail.textContent = "";
+      detail.appendChild(E("h2", { text: p.name + " · last " + d.window.days + " UTC days" }));
+      var g = E("div", { class: "grid" });
+      ["USDC", "EURC"].forEach(function (a) { var t = d.totals[a]; g.appendChild(E("div", { class: "stat" }, [E("span", { text: a + " observed in / out" }), E("b", { text: L.fmtAmt(t.incoming.amount) + " / " + L.fmtAmt(t.outgoing.amount) }), E("div", { class: "note", text: t.incoming.count + " in, " + t.outgoing.count + " out, net observed " + L.fmtAmt(t.netObservedFlow) + " (transfers inside the protocol excluded)" })])); });
+      g.appendChild(E("div", { class: "stat" }, [E("span", { text: "Interacting addresses" }), E("b", { text: d.uniqueInteractingAddresses.count == null ? "not available" : String(d.uniqueInteractingAddresses.count) + (d.uniqueInteractingAddresses.exact ? "" : " (lower bound)") }), E("div", { class: "note", text: d.uniqueInteractingAddresses.count == null ? d.uniqueInteractingAddresses.reason : "outside counterparties, " + d.uniqueInteractingAddresses.scope + (d.uniqueInteractingAddresses.note ? ". " + d.uniqueInteractingAddresses.note : "") })]));
+      detail.appendChild(g);
+      detail.appendChild(E("h2", { text: "Registered addresses (official sources)" }));
+      var tb = E("tbody");
+      d.registeredAddresses.forEach(function (a) { tb.appendChild(E("tr", {}, [E("td", { text: a.role }), E("td", {}, [L.link(L.explorerAddr(a.address), a.address)]), E("td", {}, [E("span", { class: "tag fact", text: a.verificationStatus }), a.sourceUrl ? L.link(a.sourceUrl, "source") : null])])); });
+      detail.appendChild(E("div", { class: "card" }, [E("div", { class: "tbl-wrap" }, [E("table", {}, [E("thead", {}, [E("tr", {}, [E("th", { text: "Role" }), E("th", { text: "Address" }), E("th", { text: "Verification" })])]), tb])])]));
+      detail.appendChild(E("h2", { text: "Security alerts linked to this protocol" }));
+      if (!d.securityAlerts.length) detail.appendChild(E("div", { class: "state", text: "No active alerts are linked to this protocol." }));
+      d.securityAlerts.forEach(function (a) { detail.appendChild(E("div", { class: "card card-pad" }, [E("span", { class: "tag sev-" + a.severity, text: a.severity }), E("span", { class: "tag", text: "confidence " + a.confidence }), E("div", { class: "note", text: a.explanation })])); });
+      var lim = E("ul"); (d.coverage.limitations || []).forEach(function (x) { lim.appendChild(E("li", { text: x })); });
+      detail.appendChild(E("h2", { text: "Coverage and limitations" })); detail.appendChild(E("div", { class: "card card-pad note" }, [E("div", { text: d.coverage.coverageNote || "" }), lim]));
+    });
+  }
+
+  L.state(list, "info", "Loading…");
+  L.api("/protocols").then(function (r) {
+    list.textContent = "";
+    if (!r.ok) { L.state(list, "error", r.status === 503 ? "Protocol intelligence is not enabled on this deployment. " + L.errText(r) : L.errText(r)); return; }
+    if (!r.body.data.length) { L.state(list, "empty", "No verified protocols are registered."); return; }
+    var g = E("div", { class: "grid" });
+    r.body.data.forEach(function (p) {
+      var b = E("button", { class: "btn", type: "button", "aria-label": "Show activity of " + p.name, onclick: function () { show(p.id); } }, ["View activity"]);
+      g.appendChild(E("div", { class: "stat" }, [E("span", { text: p.category }), E("b", { text: p.name }), E("div", { class: "note", text: p.registeredAddresses + " registered addresses · verified " + p.verifiedAt }), E("div", { style: "margin-top:8px" }, [b, " ", L.link(p.docsUrl, "official source")])]));
+    });
+    list.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

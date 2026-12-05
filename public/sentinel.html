@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Sentinel — evidence-based security monitoring on Arc | Lensora</title>
+<meta name="description" content="Lensora Sentinel matches Arc USDC and EURC transfers against verified incident records and deterministic rules. Severity and confidence are separate, every alert links its evidence, and no incident is ever invented.">
+<link rel="canonical" href="https://lensora.xyz/sentinel">
+<meta property="og:title" content="Sentinel | Lensora"><meta property="og:description" content="Evidence-linked stablecoin security alerts on Arc with explicit limitations."><meta property="og:url" content="https://lensora.xyz/sentinel"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/v2.css"/>
+</head>
+<body>
+<main class="page">
+  <h1>Sentinel</h1>
+  <p class="sub">Evidence-based stablecoin security monitoring for Arc. Sentinel reports on-chain USDC and EURC movements that match verified incident records, and flags unusual patterns as <em>inference</em>, never as proof. It does not identify wallet owners, cannot detect every attack, and does not trace privacy-protected funds.</p>
+  <div class="banner" id="banner" aria-live="polite">Checking data coverage…</div>
+  <div id="status"></div>
+  <h2>Verified incident records</h2><div id="incidents"></div>
+  <h2>Alerts</h2>
+  <div class="filters"><label>Severity <select id="sev"><option value="">All</option><option>Critical</option><option>High</option><option>Medium</option><option>Informational</option><option>Unknown</option></select></label>
+    <label>Confidence <select id="conf"><option value="">All</option><option>confirmed</option><option>high</option><option>medium</option><option>low</option></select></label>
+    <label>Status <select id="stat"><option value="">All</option><option>active</option><option>corrected</option><option>revoked</option></select></label></div>
+  <div id="alerts"></div><button class="btn" id="more" hidden>Load more</button>
+  <h2>Sources</h2><div id="sources"></div>
+</main>
+<script src="/v2.js"></script>
+<script>
+(function () {
+  var E = L.el, cursor = null; L.page("/sentinel", "sentinel"); L.banner(document.getElementById("banner"));
+  var alertsBox = document.getElementById("alerts"), more = document.getElementById("more");
+
+  function alertCard(a) {
+    var fact = a.kind === "evidence_match";
+    var ev = E("div", { class: "note" }, a.evidence.map(function (e) {
+      if (e.type === "transaction") return E("span", {}, [L.link(e.explorerUrl, "transaction " + L.short(e.txHash)), " "]);
+      if (e.type === "incident") return E("span", {}, [L.link(e.sourceUrl, "incident " + e.id + " (" + e.status + ")"), " "]);
+      if (e.type === "visibility_boundary") return E("span", { text: "Visibility ends at " + e.label + " (" + e.category + "). " });
+      return E("span", { text: e.type + " " });
+    }));
+    var lim = E("ul"); a.limitations.forEach(function (x) { lim.appendChild(E("li", { text: x })); });
+    return E("div", { class: "card card-pad" }, [
+      E("div", {}, [E("span", { class: "tag sev-" + a.severity, text: a.severity }), E("span", { class: "tag", text: "confidence: " + a.confidence }), E("span", { class: "tag " + (fact ? "fact" : "inference"), text: fact ? "evidence match" : "analytical inference" }), a.status !== "active" ? E("span", { class: "tag", text: a.status }) : null, E("span", { class: "note", text: " " + a.rule + " · detected " + L.fmtTime(a.detectedAt) + (a.blockTimestamp ? " · on-chain " + L.fmtTime(a.blockTimestamp) : "") })]),
+      E("p", { style: "margin:8px 0", text: a.explanation }), a.amountRaw ? E("div", { class: "mono", text: a.asset + " amount (raw units): " + a.amountRaw }) : null, ev, E("div", { class: "note" }, [E("strong", { text: "Limitations" }), lim]),
+      a.correctionNote ? E("div", { class: "note", text: "Correction: " + a.correctionNote }) : null]);
+  }
+
+  function loadAlerts(reset) {
+    if (reset) { alertsBox.textContent = ""; cursor = null; }
+    more.hidden = true;
+    var q = new URLSearchParams({ limit: "10" });
+    [["sev", "severity"], ["conf", "confidence"], ["stat", "status"]].forEach(function (p) { var v = document.getElementById(p[0]).value; if (v) q.set(p[1], v); });
+    if (cursor) q.set("cursor", cursor);
+    L.api("/sentinel/alerts?" + q).then(function (r) {
+      if (!r.ok) { if (reset) L.state(alertsBox, "error", r.status === 503 ? "Sentinel is not enabled on this deployment." : L.errText(r)); return; }
+      if (reset && !r.body.data.length) { L.state(alertsBox, "empty", "No alerts match. Alerts exist only when deterministic rules match verified evidence."); return; }
+      r.body.data.forEach(function (a) { alertsBox.appendChild(alertCard(a)); });
+      cursor = r.body.page.nextCursor; more.hidden = !r.body.page.hasMore;
+    });
+  }
+
+  L.api("/sentinel/status").then(function (r) {
+    var box = document.getElementById("status"); box.textContent = "";
+    if (!r.ok) { L.state(box, "error", L.errText(r)); return; }
+    var d = r.body.data;
+    if (!d.enabled) { box.appendChild(E("div", { class: "state", text: d.reason })); return; }
+    box.appendChild(E("div", { class: "grid" }, [E("div", { class: "stat" }, [E("span", { text: "Verified incident records" }), E("b", { text: String(d.verifiedIncidents) })]), E("div", { class: "stat" }, [E("span", { text: "Active alerts" }), E("b", { text: String(d.activeAlerts) })])]));
+    var nc = E("ul"); d.methodology.notClaimed.forEach(function (x) { nc.appendChild(E("li", { text: x })); });
+    box.appendChild(E("div", { class: "card card-pad note" }, [E("strong", { text: "What Sentinel does not claim" }), nc]));
+    var tb = document.getElementById("sources"); tb.textContent = "";
+    d.sources.forEach(function (s) { tb.appendChild(E("div", { class: "card card-pad" }, [E("strong", { text: s.name + " " }), E("span", { class: "tag", text: s.enabled ? "enabled" : "disabled" }), E("span", { class: "tag", text: s.status }), E("div", { class: "note", text: s.note })])); });
+  });
+
+  L.api("/sentinel/incidents").then(function (r) {
+    var box = document.getElementById("incidents"); box.textContent = "";
+    if (!r.ok) { L.state(box, "error", r.status === 503 ? "Sentinel is not enabled on this deployment." : L.errText(r)); return; }
+    if (!r.body.data.length) { L.state(box, "empty", "No verified security incidents are registered. Lensora does not invent incidents."); return; }
+    r.body.data.forEach(function (i) { box.appendChild(E("div", { class: "card card-pad" }, [E("span", { class: "tag " + (i.status === "verified" ? "fact" : ""), text: i.status }), E("span", { class: "tag", text: i.classification }), E("span", { class: "tag", text: "confidence: " + i.confidence }), E("strong", { text: " " + i.title }), E("div", { class: "note" }, [L.link(i.sourceUrl, "source"), " · verified " + L.fmtTime(i.verifiedAt) + " · updated " + L.fmtTime(i.updatedAt), " · ", E("a", { href: "/api/v2/sentinel/incidents/" + encodeURIComponent(i.id), text: "timeline (JSON)" })]), i.correctionNote ? E("div", { class: "note", text: "Correction: " + i.correctionNote }) : null])); });
+  });
+
+  ["sev", "conf", "stat"].forEach(function (id) { document.getElementById(id).addEventListener("change", function () { loadAlerts(true); }); });
+  more.addEventListener("click", function () { loadAlerts(false); });
+  loadAlerts(true);
+})();
+</script>
+</body>
+</html>

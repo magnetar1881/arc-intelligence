@@ -4,3 +4,9 @@ It does not hold funds or execute swaps or bridges.
 Official bridge is portal.arc.io.
 Live: https://lensora.xyz
 Repo: https://github.com/magnetar1881/arc-intelligence
+
+Pages: /whale-radar, /capital-flows, /wallet-intelligence, /protocols, /sentinel, /watch, /developers, /methodology.
+Read-only API: https://lensora.xyz/api/v2 (OpenAPI: https://lensora.xyz/api/v2/openapi.json).
+Coverage: Lensora indexes USDC and EURC on Arc mainnet from its indexer start block. Amounts are exact; USDC and EURC are never summed.
+Limits: transfer activity is not balance, profit, TVL or intent. Security alerts come from deterministic rules and verified records only; Lensora cannot detect every attack or identify wallet owners.
+Methodology: https://lensora.xyz/methodology
