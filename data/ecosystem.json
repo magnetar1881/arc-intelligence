@@ -1,65 +1,466 @@
 {
-  "last_updated": "2026-06-29",
+  "last_updated": "2026-12-07",
   "source": "https://www.arc.io/ecosystem",
-  "note": "All entries are sourced from the official Arc ecosystem page. This information is for reference only — always verify before transacting.",
+  "note": "Most entries come from the official Arc ecosystem page (arc.io/ecosystem). A few are Arc first-party links or documentation references, and an entry that has left the official page is marked as an earlier snapshot; each entry's source field says which. Being listed here does not mean Lensora has verified a project, its contracts, or that it is live on Arc mainnet. The contracts list is separate, comes from docs.arc.io, and is not part of the project directory. For reference only: always verify before transacting.",
   "dex": [
+    {
+      "name": "0x",
+      "url": "https://0x.org/",
+      "status": "listed",
+      "description": "0x is an open-source decentralized exchange infrastructure provider and developer toolkit.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "1inch",
+      "url": "https://1inch.com/",
+      "status": "listed",
+      "description": "The 1inch swap aggregator is your gateway to secure and efficient DeFi.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Alcove",
+      "url": "https://alcovewallet.com/",
+      "status": "listed",
+      "description": "A software infrastructure and API-first reference layer built for environmental and energy transition asset markets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
     {
       "name": "Arc Portal",
       "description": "Official swap and bridge portal for Arc mainnet. Swap tokens and bridge USDC across chains.",
       "url": "https://portal.arc.io/swap",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io",
       "added": "2026-09-25"
+    },
+    {
+      "name": "Argus",
+      "url": "https://argus.world/",
+      "status": "listed",
+      "description": "Argus is an Arc-native token launchpad and decentralized finance (DeFi) infrastructure project.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Aster",
+      "url": "https://www.asterdex.com/en",
+      "status": "listed",
+      "description": "Trade perpetuals on Aster, the top DEX with low fees, deep liquidity, multichain support, high leverage and yield.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Bankr",
+      "url": "https://bankr.bot/terminal",
+      "status": "listed",
+      "description": "Bankr is an AI agent that can buy, sell, swap coins and place limit orders.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
     },
     {
       "name": "Curve Finance",
       "description": "Decentralized exchange optimized for swapping assets with similar values.",
       "url": "https://curve.finance",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "Definitive",
+      "url": "https://www.definitive.fi/",
+      "status": "listed",
+      "description": "Definitive is a non-custodial trading platform for on-chain assets. Offers professional-grade execution on 11+ EVM chains.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Doppler",
+      "url": "https://doppler.finance/",
+      "status": "listed",
+      "description": "The protocol for creating and distributing tokens with fair price discovery, MEV protection, and built-in paths to liquidity.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Dromos Labs",
+      "url": "https://dromos.xyz/",
+      "status": "listed",
+      "description": "Dromos Labs builds decentralized systems and infrastructure that give users greater stake and control in the new economy.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "edgeX",
+      "url": "https://pro.edgex.exchange/en-US/home",
+      "status": "listed",
+      "description": "edgeX is a decentralized trading platform for perpetual futures (commodities, stocks, and crypto) and spot markets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs",
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Extended",
+      "url": "https://extended.exchange/",
+      "status": "listed",
+      "description": "Extended replaces siloed markets with a unified margin system, enabling users to trade crypto and TradFi.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs",
+        "CEXs"
+      ]
+    },
+    {
+      "name": "FAZE",
+      "url": "https://faze.fun/",
+      "status": "listed",
+      "description": "A Uniswap v4-native memecoin and token launchpad built on the Arc chain.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
     },
     {
       "name": "Fluid",
       "description": "Makes lending and borrowing on DeFi easier, safer, and more efficient.",
       "url": "https://fluid.io",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "fomo",
+      "url": "https://fomo.family/",
+      "status": "listed",
+      "description": "fomo is the ultimate cross-chain trading app. Trade any asset across supported chains in one click without bridging.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
     },
     {
       "name": "Hibachi",
       "description": "Decentralized exchange on Arc network.",
       "url": "https://hibachi.xyz/trade",
-      "status": "active",
-      "source": "community",
-      "added": "2026-07-07"
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-07-07",
+      "previous_source": "community"
+    },
+    {
+      "name": "KyberSwap",
+      "url": "https://kyberswap.com/swap/ethereum",
+      "status": "listed",
+      "description": "An advanced aggregator splits your trade across hundreds of DEXs and liquidity sources for minimal slippage.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "LI.FI",
+      "url": "https://li.fi/",
+      "status": "listed",
+      "description": "LI.FI connects you to major DEX aggregators, bridges, and intent-systems, tapping liquidity from Uniswap, 1inch, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Merkl",
+      "url": "https://merkl.xyz/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "OpenSea",
+      "url": "https://www.arc.io/ecosystem/opensea",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "Peach",
+      "url": "https://www.peach.ag/arc/swap?sell=0x3600000000000000000000000000000000000000&amp;buy=0x171a4217b86a807a64eb94757db6849fb4bdbaa0",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain",
+        "DEXs"
+      ]
+    },
+    {
+      "name": "pools.trade",
+      "url": "https://pools.xyz/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Pump.fun",
+      "url": "https://pump.fun/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "RhinoFi",
+      "url": "https://rhino.fi/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Swapper",
+      "url": "https://swapper.finance/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Tolly",
+      "url": "https://tollylabs.com/tokens",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Tower Exchange",
+      "url": "https://tower.exchange/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Uniswap",
+      "url": "https://app.uniswap.org/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs"
+      ]
     }
   ],
   "bridges": [
     {
-      "name": "LayerZero",
-      "description": "Decentralized interoperability protocol connecting blockchains.",
-      "url": "https://layerzero.network",
-      "status": "active",
+      "name": "Across",
+      "description": "Intent-based bridge delivering near-instant cross-chain transfers.",
+      "url": "https://across.to",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "Aleo (via xReserve)",
+      "url": "https://www.aleo.org/",
+      "status": "listed",
+      "description": "Aleo is a blockchain that supports fully private transactions on Ledger hardware wallets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Allium",
+      "url": "https://www.allium.so/",
+      "status": "listed",
+      "description": "Stream blockchain events to your systems in real time. Full chain data or filtered streams, without building infrastructure.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
     },
     {
       "name": "Axelar",
       "description": "Decentralized network securely connecting the world's blockchains.",
       "url": "https://axelar.network",
-      "status": "active",
+      "status": "listed",
+      "source": "arc.io/ecosystem (earlier snapshot)",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "BCW",
+      "url": "https://www.bcw.group/",
+      "status": "listed",
+      "description": "BCW Group is an enterprise solutions firm & venture studio dedicated to building cloud, Web3 & AI infrastructure.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Bungee",
+      "url": "https://www.bungee.exchange/",
+      "status": "listed",
+      "description": "Bungee is a multi-chain liquidity marketplace, bridge aggregator, and trading platform built on the Socket Protocol.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Chainlink",
+      "description": "Leading decentralized oracle network for blockchain infrastructure.",
+      "url": "https://chain.link",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29",
+      "tags": [
+        "Crosschain",
+        "Oracles"
+      ]
+    },
+    {
+      "name": "Eco",
+      "url": "https://www.eco.com/",
+      "status": "listed",
+      "description": "Connects digital asset markets through stablecoins and moves money across onchain markets and tokenization platforms.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Fast",
+      "url": "https://fast.xyz/",
+      "status": "listed",
+      "description": "Fast is the payments infrastructure for AI agents — instant, programmable, and built for the agentic economy.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Goldsky",
+      "url": "https://goldsky.com/",
+      "status": "listed",
+      "description": "The data and automation platform for financial products built on stablecoins.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "RPC Providers",
+        "Crosschain",
+        "Oracles"
+      ]
+    },
+    {
+      "name": "LayerZero",
+      "description": "Decentralized interoperability protocol connecting blockchains.",
+      "url": "https://layerzero.network",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
     {
-      "name": "Across",
-      "description": "Intent-based bridge delivering near-instant cross-chain transfers.",
-      "url": "https://across.to",
-      "status": "active",
+      "name": "Peach",
+      "url": "https://www.peach.ag/arc/swap?sell=0x3600000000000000000000000000000000000000&amp;buy=0x171a4217b86a807a64eb94757db6849fb4bdbaa0",
+      "status": "listed",
+      "description": "",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Crosschain",
+        "DEXs"
+      ]
+    },
+    {
+      "name": "Relay",
+      "url": "https://relay.link/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Socket",
+      "url": "https://www.socket.tech/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Stargate",
+      "url": "https://stargate.finance/",
+      "status": "listed",
+      "description": "Bridge native USDC, USDT, ETH, BTC, and OFTs across 80+ chains using Stargate.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Symbiosis",
+      "url": "https://symbiosis.finance/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
+    },
+    {
+      "name": "Wormhole",
+      "url": "https://wormhole.com/",
+      "status": "listed",
+      "description": "Wormhole connects blockchains with secure, open-source multichain infrastructure.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Crosschain"
+      ]
     }
   ],
   "contracts": [
@@ -132,7 +533,35 @@
       "name": "Aave",
       "description": "Open source protocol for non-custodial liquidity markets.",
       "url": "https://aave.com",
-      "status": "active",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Dialectic",
+      "url": "https://dialectic.com/",
+      "status": "listed",
+      "description": "Dialectic combines machine intelligence with crypto-native primitives to build superior financial compounding machines.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Borrow/Lend"
+      ]
+    },
+    {
+      "name": "Gauntlet",
+      "url": "https://gauntlet.network/",
+      "status": "listed",
+      "description": "Gauntlet is a yield curator, delivering data-driven strategies for capital allocators, fintechs, institutions, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Borrow/Lend"
+      ]
+    },
+    {
+      "name": "Maple",
+      "description": "Onchain asset manager for institutional lending.",
+      "url": "https://maple.finance",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
@@ -140,85 +569,439 @@
       "name": "Morpho",
       "description": "Open credit network connecting lenders and borrowers.",
       "url": "https://morpho.org",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
     {
-      "name": "Maple",
-      "description": "Onchain asset manager for institutional lending.",
-      "url": "https://maple.finance",
-      "status": "active",
+      "name": "Steakhouse Financial",
+      "url": "https://steakhouse.financial/",
+      "status": "listed",
+      "description": "",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Borrow/Lend"
+      ],
+      "link_note": "official link upgraded to https"
     }
   ],
   "wallets": [
     {
-      "name": "MetaMask",
-      "description": "Secure crypto wallet trusted by millions for buying, selling, and swapping.",
-      "url": "https://metamask.io",
-      "status": "active",
+      "name": "1Shot",
+      "url": "https://1shotapi.com/",
+      "status": "listed",
+      "description": "",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Wallet Services",
+        "Tools"
+      ]
     },
     {
-      "name": "Ledger",
-      "description": "Hardware wallet for secure crypto storage and management.",
-      "url": "https://ledger.com",
-      "status": "active",
+      "name": "Anchorage",
+      "url": "https://www.anchorage.com/",
+      "status": "listed",
+      "description": "A premier institutional digital asset platform and home to the first federally chartered digital asset bank in the US.",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Wallet Services"
+      ]
     },
     {
-      "name": "Rainbow",
-      "description": "Explore NFTs and DeFi across multiple networks.",
-      "url": "https://rainbow.me",
-      "status": "active",
+      "name": "Backpack",
+      "url": "https://backpack.exchange/",
+      "status": "listed",
+      "description": "A web3 platform featuring a self-custody crypto wallet, a centralized exchange, and tokenized stock brokerage services.",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Wallet Services"
+      ]
     },
     {
-      "name": "Exodus",
-      "description": "Multi-asset crypto wallet with built-in exchange.",
-      "url": "https://exodus.com",
-      "status": "active",
+      "name": "Binance Wallet",
+      "url": "https://web3.binance.com/en-ZA/about?chain=bsc",
+      "status": "listed",
+      "description": "Trade memes, tokenized stocks, perps and Alpha tokens, or trade on prediction markets with Binance Wallet.",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Bitget Wallet",
+      "url": "https://web3.bitget.com/",
+      "status": "listed",
+      "description": "Bitget is a cryptocurrency exchange that was originally founded in Singapore in 2018.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Blockradar",
+      "url": "https://blockradar.co/",
+      "status": "listed",
+      "description": "Blockradar enables fast, low-cost money transfers for individuals across borders with stablecoins.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
     },
     {
       "name": "Bron",
       "description": "Non-custodial wallet — no seed phrase required.",
       "url": "https://bron.org",
-      "status": "active",
-      "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
-    }
-  ],
-  "rpc_providers": [
-    {
-      "name": "QuickNode",
-      "description": "Global RPC network with real-time blockchain data.",
-      "url": "https://quicknode.com",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
     {
+      "name": "Ceffu",
+      "url": "https://www.ceffu.com/",
+      "status": "listed",
+      "description": "An institutional digital asset platform offering custody and liquidity solutions to secure, manage, and utilize your crypto.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Crossmint",
+      "url": "https://www.crossmint.com/",
+      "status": "listed",
+      "description": "All-in-one stablecoin infrastructure for enterprises.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "DCent",
+      "url": "https://dcentwallet.com/",
+      "status": "listed",
+      "description": "Maker of the world's first fingerprint-secured hardware wallet. DCent helps you step into future finance on your own terms.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "DFNS",
+      "url": "https://dfns.co/",
+      "status": "listed",
+      "description": "Core banking platform for digital assets. DFNS enables banks, fintechs, and businesses around the world to run financial ops.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Tools"
+      ]
+    },
+    {
+      "name": "ether.fi",
+      "url": "https://www.ether.fi/",
+      "status": "listed",
+      "description": "ether.fi is one account for your money. Hold, earn, borrow, spend, trade, and send crypto, tokenized stocks, and metals.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Exodus",
+      "description": "Multi-asset crypto wallet with built-in exchange.",
+      "url": "https://exodus.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Fireblocks",
+      "url": "https://fireblocks.com/",
+      "status": "listed",
+      "description": "Fireblocks offers enterprise grade digital asset and stablecoin infrastructure that powers financial possibility.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Fordefi",
+      "url": "https://fordefi.com/",
+      "status": "listed",
+      "description": "Fordefi is an institutional-grade multi-party computation (MPC) crypto wallet and security platform built for DeFi.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "imToken",
+      "url": "https://token.im/",
+      "status": "listed",
+      "description": "imToken lets you access tokens on major public chains, with full support for tokens across EVM and L2 networks.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Komainu",
+      "url": "https://www.arc.io/ecosystem/komainu",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "Ledger",
+      "description": "Hardware wallet for secure crypto storage and management.",
+      "url": "https://ledger.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "MetaMask",
+      "description": "Secure crypto wallet trusted by millions for buying, selling, and swapping.",
+      "url": "https://metamask.io",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "OKX Wallet",
+      "url": "https://web3.okx.com/",
+      "status": "listed",
+      "description": "OKX Wallet is a secure, self-custodial crypto wallet extension built for modern traders.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Phantom",
+      "url": "https://phantom.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Privy",
+      "url": "https://www.privy.io/",
+      "status": "listed",
+      "description": "Privy powers the complete wallet stack — from key management to user onboarding.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Rabby",
+      "url": "https://rabby.io/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Rainbow",
+      "description": "Explore NFTs and DeFi across multiple networks.",
+      "url": "https://rainbow.me",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Safe",
+      "url": "https://www.arc.io/ecosystem/safe",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "SafePal",
+      "url": "https://www.safepal.com/en/",
+      "status": "listed",
+      "description": "SafePal securely stores your crypto assets in a simple and easy way.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Sequence",
+      "url": "https://sequence.xyz/",
+      "status": "listed",
+      "description": "Sequence is modular crypto infrastructure that unifies wallets, 1-click cross-chain payments, and real-time data layers.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Superfluid",
+      "url": "https://www.superfluid.finance/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Tangem",
+      "url": "https://tangem.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Trust Wallet",
+      "url": "https://trustwallet.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Utila",
+      "url": "https://utila.io/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Vultisig",
+      "url": "https://vultisig.com/",
+      "status": "listed",
+      "description": "Vultisig uses multi-party computation to achieve native multi-factor authentication.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "WalletConnect",
+      "url": "https://walletconnect.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Zengo",
+      "url": "https://zengo.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    },
+    {
+      "name": "Zerion",
+      "url": "https://zerion.io/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services"
+      ]
+    }
+  ],
+  "rpc_providers": [
+    {
       "name": "Alchemy",
       "description": "RPC APIs and developer tools across 100+ blockchains.",
       "url": "https://alchemy.com",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "Allnodes",
+      "url": "https://arc.publicnode.com/",
+      "status": "listed",
+      "description": "Non-custodial platform, which allows you to host nodes, stake coins and monitor blockchain addresses in a few clicks.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "RPC Providers"
+      ]
+    },
+    {
+      "name": "Blockscout",
+      "description": "Open-source block explorer for EVM-based chains.",
+      "url": "https://blockscout.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29",
+      "tags": [
+        "Analytics",
+        "RPC Providers"
+      ]
     },
     {
       "name": "dRPC",
       "description": "Modular RPC solutions for blockchain data infrastructure.",
       "url": "https://drpc.org",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "Goldsky",
+      "url": "https://goldsky.com/",
+      "status": "listed",
+      "description": "The data and automation platform for financial products built on stablecoins.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "RPC Providers",
+        "Crosschain",
+        "Oracles"
+      ]
+    },
+    {
+      "name": "QuickNode",
+      "description": "Global RPC network with real-time blockchain data.",
+      "url": "https://quicknode.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Zan",
+      "url": "https://zan.top/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "RPC Providers"
+      ]
     }
   ],
   "explorers": [
@@ -226,7 +1009,7 @@
       "name": "Arc Explorer",
       "description": "Official Arc mainnet block explorer.",
       "url": "https://explorer.arc.io",
-      "status": "active",
+      "status": "listed",
       "source": "docs.arc.io",
       "added": "2026-09-16"
     },
@@ -234,35 +1017,156 @@
       "name": "Blockscout",
       "description": "Open-source block explorer for EVM-based chains.",
       "url": "https://blockscout.com",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     }
   ],
   "analytics": [
     {
-      "name": "Chainalysis",
-      "description": "Blockchain data and AI for compliance and investigation.",
-      "url": "https://chainalysis.com",
-      "status": "active",
+      "name": "Birdeye",
+      "url": "https://www.birdeye.so/",
+      "status": "listed",
+      "description": "Explore real-time token data including prices, trades, charts and wallets across Solana, Sui, Ethereum and major EVM chains.",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Analytics"
+      ]
     },
     {
-      "name": "Elliptic",
-      "description": "Blockchain analytics for financial crime risk management.",
-      "url": "https://elliptic.co",
-      "status": "active",
+      "name": "Blockaid",
+      "url": "https://blockaid.io/",
+      "status": "listed",
+      "description": "A real-time web3 security platform that protects wallets, dApps, and exchanges from crypto scams, phishing, and hacks.",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Analytics",
+        "Tools"
+      ]
     },
     {
       "name": "Blockdaemon",
       "description": "Institutional digital asset infrastructure for custody and tokenization.",
       "url": "https://blockdaemon.com",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "Blockscout",
+      "description": "Open-source block explorer for EVM-based chains.",
+      "url": "https://blockscout.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29",
+      "tags": [
+        "Analytics",
+        "RPC Providers"
+      ]
+    },
+    {
+      "name": "Chainalysis",
+      "description": "Blockchain data and AI for compliance and investigation.",
+      "url": "https://chainalysis.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "CoinGecko",
+      "url": "https://www.coingecko.com/",
+      "status": "listed",
+      "description": "CoinGecko provides a fundamental analysis of the crypto market.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics"
+      ]
+    },
+    {
+      "name": "CoinMarketCap",
+      "url": "https://coinmarketcap.com/",
+      "status": "listed",
+      "description": "Top cryptocurrency prices and charts, listed by market capitalization. Free access to current and historic data.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics"
+      ]
+    },
+    {
+      "name": "DeFiLlama",
+      "url": "https://defillama.com/",
+      "status": "listed",
+      "description": "Track Total Value Locked (TVL), revenue, fees, volume, and yields across 7000+ DeFi protocols on 500+ chains.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics"
+      ]
+    },
+    {
+      "name": "Dune",
+      "url": "https://dune.com/",
+      "status": "listed",
+      "description": "Normalized blockchain datasets across stablecoins, tokenized assets, payments, trading, and lending.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics"
+      ]
+    },
+    {
+      "name": "Elliptic",
+      "description": "Blockchain analytics for financial crime risk management.",
+      "url": "https://elliptic.co",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Goldsky",
+      "url": "https://goldsky.com/",
+      "status": "listed",
+      "description": "The data and automation platform for financial products built on stablecoins.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "RPC Providers",
+        "Crosschain",
+        "Oracles"
+      ]
+    },
+    {
+      "name": "Hypernative",
+      "url": "https://www.arc.io/ecosystem/hypernative",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "Kiln",
+      "url": "https://kiln.fi/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ]
+    },
+    {
+      "name": "Socure",
+      "url": "https://www.arc.io/ecosystem/socure",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
     }
   ],
   "oracles": [
@@ -270,15 +1174,7 @@
       "name": "Chainlink",
       "description": "Leading decentralized oracle network for blockchain infrastructure.",
       "url": "https://chain.link",
-      "status": "active",
-      "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
-    },
-    {
-      "name": "RedStone",
-      "description": "Onchain data for DeFi protocols, RWA platforms, and asset managers.",
-      "url": "https://redstone.finance",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
@@ -286,9 +1182,60 @@
       "name": "Chronicle Labs",
       "description": "Cost-efficient, decentralized, and verifiable blockchain oracles.",
       "url": "https://chroniclelabs.org",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
+    },
+    {
+      "name": "Goldsky",
+      "url": "https://goldsky.com/",
+      "status": "listed",
+      "description": "The data and automation platform for financial products built on stablecoins.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "RPC Providers",
+        "Crosschain",
+        "Oracles"
+      ]
+    },
+    {
+      "name": "Pyth",
+      "url": "https://www.pyth.network/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Oracles"
+      ]
+    },
+    {
+      "name": "RedStone",
+      "description": "Onchain data for DeFi protocols, RWA platforms, and asset managers.",
+      "url": "https://redstone.finance",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Stork",
+      "url": "https://stork.network/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Oracles"
+      ]
+    },
+    {
+      "name": "The Graph",
+      "url": "https://thegraph.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Oracles"
+      ]
     }
   ],
   "stablecoin_issuers": [
@@ -296,23 +1243,46 @@
       "name": "AllUnity",
       "description": "Regulated e-money institute for digital payments infrastructure.",
       "url": "https://allunity.com",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
     {
-      "name": "Stablecorp",
-      "description": "Canadian fintech building digital money infrastructure for global payments.",
-      "url": "https://stablecorp.ca",
-      "status": "active",
+      "name": "Avenia",
+      "url": "https://avenia.io/",
+      "status": "listed",
+      "description": "Power your product with real-time, cross-border payment capabilities. From PIX in Brazil to global stablecoin flows.",
       "source": "arc.io/ecosystem",
-      "added": "2026-06-29"
+      "tags": [
+        "Stablecoin Issuers",
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "BDACS (KRW1)",
+      "url": "https://krw1.kr/",
+      "status": "listed",
+      "description": "The only institutional-grade digital asset custody service in Korea.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Stablecoin Issuers"
+      ]
+    },
+    {
+      "name": "Bitso / Juno",
+      "url": "https://buildwithjuno.com/en-US",
+      "status": "listed",
+      "description": "Invest in crypto, bitcoin, ethereum, and global stocks. Earn yields, send, and receive money securely with Bitso.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Stablecoin Issuers"
+      ]
     },
     {
       "name": "Forte AUD",
       "description": "Digital asset pegged to the Australian dollar.",
       "url": "https://forteaud.com",
-      "status": "active",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     },
@@ -320,9 +1290,1315 @@
       "name": "JPYC",
       "description": "Stablecoin linked to the Japanese yen.",
       "url": "https://corporate.jpyc.co.jp/en",
-      "status": "active",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29"
+    },
+    {
+      "name": "Luno (ZARU)",
+      "url": "https://zaru.network/",
+      "status": "listed",
+      "description": "A global crypto investment platform offering simple, secure access to digital assets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Stablecoin Issuers"
+      ]
+    },
+    {
+      "name": "Stablecorp",
+      "description": "Canadian fintech building digital money infrastructure for global payments.",
+      "url": "https://stablecorp.ca",
+      "status": "listed",
       "source": "arc.io/ecosystem",
       "added": "2026-06-29"
     }
-  ]
+  ],
+  "developer_tools": [
+    {
+      "name": "1Shot",
+      "url": "https://1shotapi.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Tools"
+      ]
+    },
+    {
+      "name": "Alchemy",
+      "description": "RPC APIs and developer tools across 100+ blockchains.",
+      "url": "https://alchemy.com",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "Blockaid",
+      "url": "https://blockaid.io/",
+      "status": "listed",
+      "description": "A real-time web3 security platform that protects wallets, dApps, and exchanges from crypto scams, phishing, and hacks.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ]
+    },
+    {
+      "name": "Bridge",
+      "url": "https://www.bridge.xyz/",
+      "status": "listed",
+      "description": "A stablecoin platform built for developers. Enable quick, easy, and cost-effective global money movement.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools",
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "DFNS",
+      "url": "https://dfns.co/",
+      "status": "listed",
+      "description": "Core banking platform for digital assets. DFNS enables banks, fintechs, and businesses around the world to run financial ops.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Tools"
+      ]
+    },
+    {
+      "name": "Figment",
+      "url": "https://figment.io/",
+      "status": "listed",
+      "description": "Figment is an independent, non-custodial staking infrastructure and validator provider for institutional crypto investors.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Validators",
+        "Tools"
+      ]
+    },
+    {
+      "name": "HIFI",
+      "url": "https://www.hifi.com/",
+      "status": "listed",
+      "description": "A composable API platform for moving money at scale. Move, convert, and compile value across stablecoins and bank rails.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools",
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Hypernative",
+      "url": "https://www.arc.io/ecosystem/hypernative",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "Kaleido",
+      "url": "https://kaleido.io/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "Kiln",
+      "url": "https://kiln.fi/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ]
+    },
+    {
+      "name": "LayerZero",
+      "description": "Decentralized interoperability protocol connecting blockchains.",
+      "url": "https://layerzero.network",
+      "status": "listed",
+      "source": "arc.io/ecosystem",
+      "added": "2026-06-29",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "Socure",
+      "url": "https://www.arc.io/ecosystem/socure",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Analytics",
+        "Tools"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "Superface",
+      "url": "https://superface.ai/",
+      "status": "listed",
+      "description": "An LLM-powered automation agent that connects to all your systems enabling you to automate tasks using natural language.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ],
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "Tenderly",
+      "url": "https://tenderly.co/",
+      "status": "listed",
+      "description": "Tenderly provides full-stack infrastructure for web3 professionals.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "thirdweb",
+      "url": "https://thirdweb.com/",
+      "status": "listed",
+      "description": "Build on internet capital markets with infrastructure for agents to discover, pay for, and interact with services and APIs.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "Transak",
+      "url": "https://transak.com/",
+      "status": "listed",
+      "description": "Transak is a developer integration toolkit to let users buy/sell crypto in any app, website or web plugin.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "TRM",
+      "url": "https://www.trmlabs.com/",
+      "status": "listed",
+      "description": "TRM Labs' trusted blockchain intelligence allows you to detect and monitor crypto crime and conduct investigations.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "Turnkey",
+      "url": "https://turnkey.com/?utm_source=partner&amp;utm_medium=blog&amp;utm_campaign=arc",
+      "status": "listed",
+      "description": "Turnkey is private key management made simple.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "ZeroDev",
+      "url": "https://zerodev.app/",
+      "status": "listed",
+      "description": "ZeroDev is the most powerful smart account solution for Web3 UX.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ]
+    },
+    {
+      "name": "zkp2p",
+      "url": "https://zkp2p.xyz/",
+      "status": "listed",
+      "description": "ZKP2P is the first trust-minimized onramp and offramp protocol powered by advanced cryptography.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools"
+      ],
+      "link_note": "official link upgraded to https"
+    }
+  ],
+  "financial_services": [
+    {
+      "name": "Absa",
+      "url": "https://www.absa.co.za/personal/",
+      "status": "listed",
+      "description": "With Absa Digital Banking services, you can open a bank account, get a loan, or sign up for internet banking quickly.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Augustus",
+      "url": "https://www.augustus.com/",
+      "status": "listed",
+      "description": "Institutional grade platform for crypto. Secure software for the management and settlement of digital assets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Bank Frick",
+      "url": "https://www.bankfrick.li/en",
+      "status": "listed",
+      "description": "An entrepreneurial and innovative Bank for financial intermediaries and professional clients.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "BitGo",
+      "url": "https://www.bitgo.com/",
+      "status": "listed",
+      "description": "BitGo's prime platform brings trading, financing, collateral management, and settlement together into one operational flow.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Custodians"
+      ]
+    },
+    {
+      "name": "BlackRock",
+      "url": "https://www.blackrock.com/us/individual",
+      "status": "listed",
+      "description": "BlackRock is the world's largest asset manager and a fiduciary, providing investment management, risk management, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets",
+        "Banks"
+      ]
+    },
+    {
+      "name": "BNY",
+      "url": "https://www.bny.com/corporate/global/en.html",
+      "status": "listed",
+      "description": "BNY is a global financial services platforms company at the heart of the world's capital markets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "BTG Pactual",
+      "url": "https://www.btgpactual.us/",
+      "status": "listed",
+      "description": "BTG Pactual is a federally chartered bank offering banking, investment, credit, mortgage, & cross-border financial services.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Cactus Custody",
+      "url": "https://www.mycactus.com/",
+      "status": "listed",
+      "description": "Cactus Custody is a qualified custodian acting within regulatory guidelines to provide custody services for institutions.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Coinbase",
+      "url": "https://www.coinbase.com/",
+      "status": "listed",
+      "description": "Coinbase is a secure online platform for buying, selling, transferring, and storing cryptocurrency.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Commerzbank",
+      "url": "https://www.commerzbank.de/group/",
+      "status": "listed",
+      "description": "Commerzbank is the leading bank for the German Mittelstand and a strong partner for around 24,000 corporate client groups.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Copper",
+      "url": "https://copper.co/en",
+      "status": "listed",
+      "description": "Copper is a digital asset infrastructure provider offering custody, prime services, and collateral management.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Custodians"
+      ]
+    },
+    {
+      "name": "DTCC",
+      "url": "https://www.dtcc.com/",
+      "status": "listed",
+      "description": "DTCC advances solutions that help markets grow and protects the integrity of the global financial system.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Validators",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Fireblocks",
+      "url": "https://fireblocks.com/",
+      "status": "listed",
+      "description": "Fireblocks offers enterprise grade digital asset and stablecoin infrastructure that powers financial possibility.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Fordefi",
+      "url": "https://fordefi.com/",
+      "status": "listed",
+      "description": "Fordefi is an institutional-grade multi-party computation (MPC) crypto wallet and security platform built for DeFi.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Wallet Services",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "HSBC",
+      "url": "https://www.us.hsbc.com/",
+      "status": "listed",
+      "description": "A British universal bank and financial services group headquartered in London, England.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Lead Bank",
+      "url": "https://www.lead.bank/",
+      "status": "listed",
+      "description": "Lead provides compliant, API-driven infrastructure designed to scale.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "SBI Holdings",
+      "url": "https://www.sbigroup.co.jp/english/",
+      "status": "listed",
+      "description": "SBI Holdings is a financial services company group based in Tokyo, Japan.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Societe Generale",
+      "url": "https://www.societegenerale.com/en",
+      "status": "listed",
+      "description": "A European leader in financial services forover 150 years.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Standard Chartered",
+      "url": "https://www.sc.com/en/",
+      "status": "listed",
+      "description": "A global bank connecting corporate, institutional and affluent clients to sustainable growth opportunities.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Banks"
+      ]
+    },
+    {
+      "name": "Superform",
+      "url": "https://www.superform.xyz/",
+      "status": "listed",
+      "description": "Superform is a DeFi protocol that allows you to save, swap, send, and earn.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Yield"
+      ]
+    },
+    {
+      "name": "Taurus",
+      "url": "https://www.taurushq.com/",
+      "status": "listed",
+      "description": "Taurus offers enterprise-grade custody, tokenization, and trading solutions.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Zodia Custody",
+      "url": "https://zodia-custody.com/",
+      "status": "listed",
+      "description": "Zodia Custody offers digital assets that meet rigorous criteria for quality, safety, and regulatory compliance.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers",
+        "Custodians"
+      ]
+    }
+  ],
+  "trading": [
+    {
+      "name": "Auros",
+      "url": "https://www.auros.global/",
+      "status": "listed",
+      "description": "Auros Global is a proprietary crypto trading firm delivering institutional liquidity, advanced market making, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    },
+    {
+      "name": "B2C2",
+      "url": "https://www.b2c2.com/",
+      "status": "listed",
+      "description": "Institutional solutions for Asset Managers, Funds, Banks, Brokers, Exchanges, DATs, Fintechs, and Crypto Projects.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    },
+    {
+      "name": "Binance",
+      "url": "https://binance.com/",
+      "status": "listed",
+      "description": "Buy and trade BTC, ETH, XRP and more on Binance. Enjoy low fees, fast payments, and a trusted platform for crypto trading.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ],
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "Bitrue",
+      "url": "https://www.bitrue.com/",
+      "status": "listed",
+      "description": "Buy and sell top cryptocurrencies on Bitrue — a secure crypto trading platform with low fees and fast execution.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Bitvavo",
+      "url": "https://bitvavo.com/en",
+      "status": "listed",
+      "description": "Bitvavo enables you to earn passive returns on your crypto.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Bybit",
+      "url": "https://www.bybit.com/en",
+      "status": "listed",
+      "description": "Crypto trading experience elevated. Buy, sell, trade BTC, altcoins & NFTs.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Coinbase",
+      "url": "https://www.coinbase.com/",
+      "status": "listed",
+      "description": "Coinbase is a secure online platform for buying, selling, transferring, and storing cryptocurrency.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Coincheck",
+      "url": "https://coincheck.com/",
+      "status": "listed",
+      "description": "Buy and sell cryptocurrency for as little as 500 JPY 24/7. Transfer & Deposit funds instantly.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Coins.ph",
+      "url": "https://www.coins.ph/",
+      "status": "listed",
+      "description": "BSP-regulated wallet for Filipinos. Pay bills, Use QRPH at 600k+ stores, send money home in seconds, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Cumberland",
+      "url": "https://www.cumberland.io/",
+      "status": "listed",
+      "description": "Cumberland provides deep, dependable liquidity in cryptoassets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    },
+    {
+      "name": "edgeX",
+      "url": "https://pro.edgex.exchange/en-US/home",
+      "status": "listed",
+      "description": "edgeX is a decentralized trading platform for perpetual futures (commodities, stocks, and crypto) and spot markets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs",
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Extended",
+      "url": "https://extended.exchange/",
+      "status": "listed",
+      "description": "Extended replaces siloed markets with a unified margin system, enabling users to trade crypto and TradFi.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "DEXs",
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Forte Securities",
+      "url": "https://fortesecurities.com/",
+      "status": "listed",
+      "description": "Forte Securities is an independent and global financial group offering brokerage, custody and asset management.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    },
+    {
+      "name": "Galaxy",
+      "url": "https://www.galaxy.com/",
+      "status": "listed",
+      "description": "Galaxy is a global leader in digital assets and AI infrastructure, serves institutions, startups, protocols, and investors.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    },
+    {
+      "name": "Gate",
+      "url": "https://www.gate.com/",
+      "status": "listed",
+      "description": "Gate is a US-based crypto exchange that enables users to trade, spot, convert, and earn.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Hashkey",
+      "url": "https://www.hashkey.com/en-US/",
+      "status": "listed",
+      "description": "HashKey Global is licensed by the Bermuda Monetary Authority (BMA), ensuring a secure and compliant trading environment.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Keyrock",
+      "url": "https://keyrock.com/",
+      "status": "listed",
+      "description": "Keyrock has been boosting digital assets with tailored liquidity solutions since 2017.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    },
+    {
+      "name": "Kraken",
+      "url": "https://www.kraken.com/",
+      "status": "listed",
+      "description": "Own the power of your money with Kraken. Trade crypto, stocks, futures, staking and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "KuCoin",
+      "url": "https://www.kucoin.com/",
+      "status": "listed",
+      "description": "KuCoin offers trading and investment options that allow you to buy and sell crypto with as little as $1.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "LBank",
+      "url": "https://www.lbank.com/",
+      "status": "listed",
+      "description": "LBank is a globally trusted cryptocurrency exchange for trading Bitcoin, Ethereum, MEME, and other digital assets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "MEXC",
+      "url": "https://www.mexc.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Mobee",
+      "url": "https://mobee.com/en",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "OKX",
+      "url": "https://www.okx.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "OSL",
+      "url": "https://www.osl.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Paribu",
+      "url": "https://www.paribu.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "PDAX",
+      "url": "https://pdax.ph/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Robinhood",
+      "url": "https://robinhood.com/",
+      "status": "listed",
+      "description": "Robinhood is a financial services company providing a trading platformfor stocks, ETFs, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "SwissBorg",
+      "url": "https://swissborg.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Tokocrypto",
+      "url": "https://tokocrypto.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Upbit",
+      "url": "https://www.upbit.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Wenia",
+      "url": "https://www.wenia.com/es",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "CEXs"
+      ]
+    },
+    {
+      "name": "Zodia Custody",
+      "url": "https://zodia-custody.com/",
+      "status": "listed",
+      "description": "Zodia Custody offers digital assets that meet rigorous criteria for quality, safety, and regulatory compliance.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Zodia Markets",
+      "url": "https://zodiamarkets.com/",
+      "status": "listed",
+      "description": "Zodia Markets' mission is to be the most trusted and reliable partner for your institutional crypto trading.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Market Makers"
+      ]
+    }
+  ],
+  "payments": [
+    {
+      "name": "Avenia",
+      "url": "https://avenia.io/",
+      "status": "listed",
+      "description": "Power your product with real-time, cross-border payment capabilities. From PIX in Brazil to global stablecoin flows.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Stablecoin Issuers",
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Bridge",
+      "url": "https://www.bridge.xyz/",
+      "status": "listed",
+      "description": "A stablecoin platform built for developers. Enable quick, easy, and cost-effective global money movement.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools",
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "BVNK",
+      "url": "https://www.bvnk.com/",
+      "status": "listed",
+      "description": "Enterprise stablecoin payments infrastructure. Build financial products, unlock new markets, move money across 130+ countries",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Careem",
+      "url": "https://www.careem.com/",
+      "status": "listed",
+      "description": "Careem makes it easier to move around, order food and groceries, manage payments, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Catena Labs",
+      "url": "https://catenalabs.com/",
+      "status": "listed",
+      "description": "Catena is the banking and governance platform for AI agents that supports payments, treasury, and other services.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Copperx",
+      "url": "https://copperx.io/",
+      "status": "listed",
+      "description": "Accept stablecoin payments, open financial accounts, and send money globally with Copperx.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ],
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "Corpay",
+      "url": "https://www.corpay.com/",
+      "status": "listed",
+      "description": "Corpay gives you the tools to move money securely and stay confident in every transaction.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "Cycles",
+      "url": "https://pay.cycles.money/",
+      "status": "listed",
+      "description": "With Cycles, anyone can clear their debts in a private, secure, and accessible way, using any type of currency.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Digital Garage",
+      "url": "https://www.garage.co.jp/",
+      "status": "listed",
+      "description": "Digital Garage operates Crypto Garage, a fintech subsidiary focused on institutional blockchain financial services.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Hecto Financial",
+      "url": "https://www.hectogroup.com/",
+      "status": "listed",
+      "description": "Hecto Financial Co., Ltd., a fintech company, provides fintech platform services in South Korea.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "HIFI",
+      "url": "https://www.hifi.com/",
+      "status": "listed",
+      "description": "A composable API platform for moving money at scale. Move, convert, and compile value across stablecoins and bank rails.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tools",
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "JCB",
+      "url": "https://www.global.jcb/en/index.html",
+      "status": "listed",
+      "description": "Japan's largest and sole home-grown international credit card payment brand, established in Tokyo.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "MoonPay",
+      "url": "https://www.moonpay.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Noah",
+      "url": "https://noah.io/",
+      "status": "listed",
+      "description": "Noah provides a unified API to easily integrate stablecoin payments into your platform.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "OwlPay",
+      "url": "https://owlpay.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ],
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "Pairpoint",
+      "url": "https://pairpoint.io/",
+      "status": "listed",
+      "description": "Pairpoint enables IoT devices to securely connect, transact, and communicate autonomously using SIM and blockchain tech",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "PhotonPay",
+      "url": "https://www.photonpay.com/",
+      "status": "listed",
+      "description": "Simplify your global business payment with PhotonPay: global accounts, multi-currency cards, online payments, embedded financ",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "Pulsar",
+      "url": "https://app.pulsar.finance/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Rain",
+      "url": "https://www.rain.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Ramp",
+      "url": "https://www.ramp.com/",
+      "status": "listed",
+      "description": "Make expense management easy with Ramp's spend management platform.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "Sasai Fintech",
+      "url": "https://sasaifintech.com/",
+      "status": "listed",
+      "description": "Sasai is a fintech and platform service provider empowering businesses to grow through simplified payment solutions.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "Sumitomo Corporation",
+      "url": "https://www.sumitomocorp.com/en/global",
+      "status": "listed",
+      "description": "Sumitomo Corporation is a leading integrated trading company engaged in diverse businesses based on its global network.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Enterprises"
+      ]
+    },
+    {
+      "name": "Tazapay",
+      "url": "https://tazapay.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Thunes",
+      "url": "https://thunes.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ],
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "UQPay",
+      "url": "https://uqpay.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ],
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "VelaFi",
+      "url": "https://www.velafi.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "Visa",
+      "url": "https://usa.visa.com/",
+      "status": "listed",
+      "description": "Visa Inc. is a global payments technology company that facilitates electronic funds transfers across more than 200 countries.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Enterprises"
+      ]
+    },
+    {
+      "name": "Wirex",
+      "url": "https://www.wirexapp.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Fintechs"
+      ]
+    },
+    {
+      "name": "WorldPay",
+      "url": "https://www.worldpay.com/en",
+      "status": "listed",
+      "description": "Worldpay powers global commerce by providing exceptional payments technology and expertise to businesses.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    },
+    {
+      "name": "Yellow Card",
+      "url": "https://yellowcard.io/",
+      "status": "listed",
+      "description": "Yellow Card is one of the largest licensed stablecoin infrastructure providers, operating across 34 countries.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "PSPs"
+      ]
+    }
+  ],
+  "tokenized_assets": [
+    {
+      "name": "BlackRock",
+      "url": "https://www.blackrock.com/us/individual",
+      "status": "listed",
+      "description": "BlackRock is the world's largest asset manager and a fiduciary, providing investment management, risk management, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets",
+        "Banks"
+      ]
+    },
+    {
+      "name": "Centrifuge",
+      "url": "https://centrifuge.io/",
+      "status": "listed",
+      "description": "Centrifuge is the platform for tokenized real-world assets, providing the infrastructure to tokenize, manage, and invest.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "Dinari",
+      "url": "https://dinari.com/",
+      "status": "listed",
+      "description": "Dinari is a tokenized securities platform that issues 1:1 backed dShare tokens representing US stocks, ETFs, and more.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "Huma Finance",
+      "url": "https://huma.finance/",
+      "status": "listed",
+      "description": "Huma provides payment-flow-backed yield by connecting capital to real payment flows through stablecoin liquidity.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "Janus Henderson",
+      "url": "https://www.janushenderson.com/",
+      "status": "listed",
+      "description": "Janus Henderson, a global asset manager, brings people and ideas together to deliver innovative investment solutions.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "Matrixdock",
+      "url": "https://www.matrixdock.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "New York Life Investment Management",
+      "url": "https://www.arc.io/ecosystem/new-york-life-investment-management",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ],
+      "link_note": "the official page lists no website; this is the official Arc listing"
+    },
+    {
+      "name": "ProShares",
+      "url": "https://www.proshares.com/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "Securitize",
+      "url": "https://securitize.io/",
+      "status": "listed",
+      "description": "Securitize is a leader in tokenizing real-world assets.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "USD.ai",
+      "url": "https://usd.ai/",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "WisdomTree",
+      "url": "https://www.wisdomtreeconnect.com/",
+      "status": "listed",
+      "description": "WisdomTree, Inc. is a global exchange-traded fund and exchange-traded product sponsor and asset manager.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    },
+    {
+      "name": "xStocks by Payward",
+      "url": "https://xstocks.com/us",
+      "status": "listed",
+      "description": "",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Tokenized Assets"
+      ]
+    }
+  ],
+  "validators": [
+    {
+      "name": "DTCC",
+      "url": "https://www.dtcc.com/",
+      "status": "listed",
+      "description": "DTCC advances solutions that help markets grow and protects the integrity of the global financial system.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Validators",
+        "Custodians"
+      ]
+    },
+    {
+      "name": "Figment",
+      "url": "https://figment.io/",
+      "status": "listed",
+      "description": "Figment is an independent, non-custodial staking infrastructure and validator provider for institutional crypto investors.",
+      "source": "arc.io/ecosystem",
+      "tags": [
+        "Validators",
+        "Tools"
+      ]
+    }
+  ],
+  "other": [
+    {
+      "name": "Dynamic",
+      "url": "https://www.dynamic.xyz/",
+      "status": "listed",
+      "description": "Dynamic combines authentication, smart wallets, and secure key management into one flexible SDK.",
+      "source": "arc.io/ecosystem"
+    },
+    {
+      "name": "Fun.xyz",
+      "url": "https://fun.xyz/",
+      "status": "listed",
+      "description": "Fun offers high converting rails to execute blockchain actions. Optimize your funding rails, reach new customers, and more.",
+      "source": "arc.io/ecosystem",
+      "link_note": "official link upgraded to https"
+    },
+    {
+      "name": "Mastercard",
+      "url": "https://www.mastercard.com/us/en.html",
+      "status": "listed",
+      "description": "Mastercard is is an American multinational payment card services corporation.",
+      "source": "arc.io/ecosystem"
+    },
+    {
+      "name": "Paysafe",
+      "url": "https://www.paysafe.com/",
+      "status": "listed",
+      "description": "Paysafe has a payment solution for every business and can help SMs to",
+      "source": "arc.io/ecosystem"
+    },
+    {
+      "name": "Pimlico",
+      "url": "https://www.pimlico.io/",
+      "status": "listed",
+      "description": "Pimlico is an account abstraction infrastructure platform powering Ethereum's transition to ERC-4337 smart accounts.",
+      "source": "arc.io/ecosystem"
+    },
+    {
+      "name": "Ramp Network",
+      "url": "https://rampnetwork.com/",
+      "status": "listed",
+      "description": "Ramp Network enables seamless crypto buying, selling, and swapping directly within apps or wallets with KYC verification.",
+      "source": "arc.io/ecosystem"
+    }
+  ],
+  "official_page_last_published": "Tue Dec 01 2026 20:27:45",
+  "official_entries": 220,
+  "category_placements": 250,
+  "contract_records": 7
 }
