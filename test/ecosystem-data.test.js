@@ -166,3 +166,57 @@ test("the page labels every kind of source and hides entries that are not 'liste
   assert.equal((html.match(/class="eco-card"/g) || []).length, 6, "the entry with status 'active' (not 'listed') is not shown");
   assert.ok(!html.includes("weird<script>"), "an unknown source string is escaped or not shown");
 });
+
+// ── The Overview "Arc Ecosystem" card and Ask Arc read the same file as /ecosystem ──
+const indexHtml = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+async function runOverviewCard(payload) {
+  const vm = require("vm");
+  const esc = indexHtml.match(/function escHtml\(s\)\{[^\n]+\}/)[0];
+  const body = indexHtml.slice(indexHtml.indexOf("// ── ECOSYSTEM ──"), indexHtml.indexOf("// ── CHART"));
+  const nodes = { "eco-grid": { innerHTML: "" }, "eco-tabs": { innerHTML: "" } };
+  const ctx = { document: { getElementById: (id) => nodes[id], querySelectorAll: () => [], querySelector: () => null }, fetch: async () => ({ ok: true, json: async () => payload }), URL, console };
+  vm.createContext(ctx); vm.runInContext(`${esc}\n${body}\nglobalThis.__load = loadEcosystem; globalThis.__tab = renderEcoTab;`, ctx);
+  await ctx.__load(); await new Promise((r) => setTimeout(r, 10));
+  const keys = [...nodes["eco-tabs"].innerHTML.matchAll(/data-key="([^"]+)"/g)].map((m) => m[1]);
+  const tabs = {};
+  for (const k of keys) { ctx.__tab(k); tabs[k] = nodes["eco-grid"].innerHTML; }
+  return { keys, tabs, first: null };
+}
+
+test("Overview card: every section of the data gets a tab, with its cards; listed projects and active contract records are shown", async () => {
+  const { keys, tabs } = await runOverviewCard(data);
+  const expected = sections.filter(([, l]) => l.length).map(([k]) => k);
+  assert.deepEqual([...keys].sort(), [...expected].sort(), "a tab for each section that has entries, none missing and none empty");
+  for (const [k, l] of sections) {
+    if (!l.length) continue;
+    const want = l.filter((e) => e.status === (k === "contracts" ? "active" : "listed")).length;
+    assert.ok(want > 0);
+    assert.equal((tabs[k].match(/class="eco-card"/g) || []).length, want, `${k}: one card per entry`);
+    assert.ok(!tabs[k].includes("No entries"), `${k}: must not claim there are no entries`);
+  }
+  assert.equal((tabs.contracts.match(/class="eco-card"/g) || []).length, data.contract_records, "the 7 contract records stay in their own tab");
+  assert.equal(keys.length, expected.length); assert.ok(keys.includes("tokenized_assets") && keys.includes("trading") && keys.includes("other"), "the new categories are shown");
+});
+
+test("Overview card: no tab for a category with nothing to show, https-only links, escaped text", async () => {
+  const mk = (n, status, url = "https://x.example/" + n) => ({ name: n, url, status, description: "d", source: "arc.io/ecosystem" });
+  const payload = { dex: [mk("A", "listed"), mk("<img src=x onerror=1>", "listed", "javascript:alert(1)"), mk("OldActive", "active")], wallets: [mk("W", "removed")], trading: [], contracts: [mk("C", "active")] };
+  const { keys, tabs } = await runOverviewCard(payload);
+  assert.deepEqual(keys, ["dex", "contracts"], "wallets (only a non-listed entry) and trading (empty) get no tab");
+  assert.equal((tabs.dex.match(/class="eco-card"/g) || []).length, 2, "an 'active' project is not a listed project");
+  assert.ok(!/href="javascript:/i.test(tabs.dex) && tabs.dex.includes('href="#"'), "a non-https link is never rendered as a link");
+  assert.ok(tabs.dex.includes("&lt;img src=x") && !tabs.dex.includes("<img src=x"), "names are escaped");
+  assert.equal((await runOverviewCard({})).keys.length, 0, "an empty file shows the empty state, not tabs");
+});
+
+test("Ask Arc receives the listed projects (not just the contract records)", () => {
+  const Module = require("module"); const file = path.join(ROOT, "src", "appkit", "askArc.js");
+  const m = new Module(file); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
+  m._compile(fs.readFileSync(file, "utf8") + "\nmodule.exports.__t = { buildSystemPrompt };", file);
+  const ctx = { topWallets: [], recentWhales: [], topTokens: [], stats: {}, trending1h: [], trending24h: [] };
+  const prompt = m.exports.__t.buildSystemPrompt(ctx, { ...data, dex: [...data.dex, { name: "GoneDex", url: "https://gone.example", status: "removed" }] });
+  for (const n of ["Aave", "OpenSea", "Safe", "Binance Wallet"]) assert.ok(prompt.includes(n), `${n} must reach the prompt`);
+  assert.ok(prompt.includes("CCTP TokenMessengerV2"), "contract records still reach the prompt");
+  assert.ok(!prompt.includes("GoneDex"), "an entry that is neither listed nor active is left out");
+  assert.ok(!/official_entries|category_placements|contract_records/.test(prompt), "numeric metadata is not turned into categories");
+});

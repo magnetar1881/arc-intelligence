@@ -130,7 +130,8 @@ function buildSystemPrompt(contextData, ecosystemData) {
     .filter(([k]) => !["last_updated", "source", "note"].includes(k))
     .map(([category, items]) => {
       if (!Array.isArray(items)) return "";
-      const active = items.filter(i => i.status === "active");
+      // projects are "listed" in the ecosystem directory; contract records from docs.arc.io are "active"
+      const active = items.filter(i => i.status === "listed" || i.status === "active");
       return `${category}: ${active.map(i => `${i.name} (${i.url})`).join(", ")}`;
     })
     .filter(Boolean)
