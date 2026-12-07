@@ -879,17 +879,30 @@ const ECO_LABELS={
   analytics:'Analytics',
   oracles:'Oracles',
   stablecoin_issuers:'Stablecoins',
+  tokenized_assets:'Tokenized assets',
+  validators:'Validators',
+  developer_tools:'Dev tools',
+  trading:'Trading',
+  payments:'Payments',
+  financial_services:'Financial',
+  other:'Other',
   contracts:'Contracts'
 };
 let ecoData=null;
+// Projects are "listed" in the Arc ecosystem directory; the contract records come from docs.arc.io and keep "active".
+function ecoItems(key){
+  const shown=key==='contracts'?'active':'listed';
+  return (Array.isArray(ecoData&&ecoData[key])?ecoData[key]:[]).filter(i=>i&&i.status===shown);
+}
+function ecoHref(u){try{const x=new URL(String(u));return x.protocol==='https:'?x.href:'#'}catch(e){return'#'}}
 function renderEcoTab(key){
   document.querySelectorAll('.eco-tab').forEach(t=>t.classList.remove('active'));
   document.querySelector(`.eco-tab[data-key="${key}"]`)?.classList.add('active');
-  const items=(ecoData[key]||[]).filter(i=>i.status==='active');
+  const items=ecoItems(key);
   const grid=document.getElementById('eco-grid');
   if(!items.length){grid.innerHTML='<div class="empty">No entries.</div>';return}
   grid.innerHTML=items.map(i=>`
-    <a class="eco-card" href="${escHtml(i.url)}" target="_blank" rel="noopener">
+    <a class="eco-card" href="${escHtml(ecoHref(i.url))}" target="_blank" rel="noopener noreferrer">
       <div class="eco-name">${escHtml(i.name)}</div>
       <div class="eco-desc">${escHtml(i.description)}</div>
     </a>`).join('');
@@ -901,7 +914,7 @@ async function loadEcosystem(){
     const r=await fetch('/api/ecosystem');
     if(!r.ok) throw new Error('http '+r.status);
     ecoData=await r.json();
-    const keys=Object.keys(ECO_LABELS).filter(k=>Array.isArray(ecoData[k])&&ecoData[k].length);
+    const keys=Object.keys(ECO_LABELS).filter(k=>ecoItems(k).length);
     if(!keys.length){
       if(tabs) tabs.innerHTML='';
       grid.innerHTML='<div class="empty">No ecosystem entries.</div>';
