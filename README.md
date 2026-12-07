@@ -69,6 +69,18 @@ Configure the RPC endpoint and scanner settings in `.env`.
 
 Lensora is non-custodial. Indexed activity does not represent complete wallet history, balances, TVL, liquidity, or protocol revenue.
 
+## Ecosystem directory
+
+`/ecosystem` lists projects building on Arc, grouped by category. Most entries come from the official Arc ecosystem page (arc.io/ecosystem); a few are Arc first-party links or documentation references, and each entry's `source` says which. Every project is "listed", which does not mean Lensora has verified it, its contracts, or that it is live on Arc mainnet. Projects whose official entry has no website link to their official Arc listing page. The contract addresses in `data/ecosystem.json` come from docs.arc.io, are kept apart from the project directory, and are separate from the verified protocol registry of the V2 API.
+
+Refresh the data (one request per second, writes only with `--write`):
+
+```bash
+node scripts/ecosystem-sync.js            # summary, writes nothing
+node scripts/ecosystem-sync.js --write    # updates data/ecosystem.json
+```
+Existing entries are never deleted; one that has left the official page is marked "earlier snapshot".
+
 ## Roadmap
 
 - Expand verified protocol coverage across Arc.
