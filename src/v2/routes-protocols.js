@@ -3,7 +3,7 @@ const H = require("./http");
 const { listProtocols, protocolProfile } = require("./queries-protocols");
 
 const docs = [
-  { method: "get", path: "/protocols", tag: "Protocols", summary: "Verified protocol registry (official sources only).", params: [] },
+  { method: "get", path: "/protocols", tag: "Protocols", summary: "Protocol registry: verified entries (official sources) have activity analytics; unverified, team-submitted entries are listed with activityAvailable=false.", params: [] },
   { method: "get", path: "/protocols/{id}", tag: "Protocols", summary: "Observed stablecoin activity of a protocol's registered addresses, with coverage limitations.", params: [{ name: "id", in: "path", required: true, schema: { type: "string" } }, { name: "days", in: "query", schema: { type: "integer", minimum: 1, maximum: 90 } }] },
 ];
 
@@ -15,7 +15,7 @@ function register(router, ctx) {
     enabled();
     const store = await ctx.needStore();
     const r = await cache.getOrLoad("protocols", () => listProtocols(store), { ttlMs: 60000, allowStale: true });
-    H.sendData(res, { data: r.value }, { cache: "public, max-age=60", meta: { source: "official documentation, see each entry", stale: r.stale } });
+    H.sendData(res, { data: r.value }, { cache: "public, max-age=60", meta: { source: "official documentation for verified entries; entries marked unverified were supplied by the project team", stale: r.stale } });
   }));
 
   router.get("/protocols/:id", wrap(async (req, res) => {

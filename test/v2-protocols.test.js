@@ -33,10 +33,12 @@ async function ingest(store, items, ts = TS) {
 
 test("the committed registry seed is valid, verified, sourced from https pages and has no duplicate addresses", () => {
   const reg = R.loadSeed();
-  assert.equal(reg.protocols.length, 5);
+  const verified = reg.protocols.filter((p) => p.verificationStatus === "verified");
+  assert.equal(verified.length, 5, "the five protocols from official documentation are unchanged");
+  assert.deepEqual(reg.protocols.filter((p) => p.verificationStatus !== "verified").map((p) => p.id), ["pulserank"], "the only provisional entry is the team-submitted PulseRank record");
   const all = [...reg.protocols.flatMap((p) => p.addresses.map((a) => a.address)), ...reg.labels.map((l) => l.address)];
   assert.equal(new Set(all).size, all.length);
-  for (const p of reg.protocols) {
+  for (const p of verified) {
     assert.equal(p.verificationStatus, "verified");
     assert.match(p.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
     for (const a of p.addresses) { assert.match(a.address, /^0x[0-9a-f]{40}$/); assert.match(a.sourceUrl, /^https:\/\/(docs\.arc\.io|docs\.peach\.ag)\//); }
@@ -90,8 +92,8 @@ test("activation is gated by the feature flag and writes nothing when disabled",
     assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_protocols")).n, 0);
     const on = await R.activateRegistry(store, loadConfig({ PROTOCOL_INTEL_ENABLED: "true" }), { log() {} });
     assert.equal(on.enabled, true);
-    assert.equal(on.protocols, 5);
-    assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_protocols")).n, 5);
+    assert.equal(on.protocols, 6);
+    assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_protocols")).n, 6);
   } finally { await store.close(); t.cleanup(); }
 });
 
