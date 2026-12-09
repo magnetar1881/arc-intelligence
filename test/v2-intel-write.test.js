@@ -1,0 +1,165 @@
+"use strict";
+// intel.json writing for the V2 adaptive pipeline (parity with the legacy blockScanner.js, >= 500000 only).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+const { Store } = require("../src/v2/store");
+const T = require("../src/v2/transfer-core");
+const { IntelWriter, buildPrompt, MAX_AGE_SEC } = require("../src/v2/intel-writer");
+const { addr, U18, U6, rawLog, canonicalOf, tmpDir } = require("./helpers/v2-fixtures");
+
+const A = addr(0xa1), B = addr(0xb2), C = addr(0xc3);
+const NOWS = () => Math.floor(Date.now() / 1000) - 60;
+const KEYS = ["at", "txHash", "from", "to", "token", "amount", "tier", "source", "direction", "fromScore", "toScore", "fromBehavior", "toBehavior", "fromLabel", "toLabel", "text"];
+
+async function setup(opts = {}) {
+  const t = tmpDir();
+  const store = await Store.open(path.join(t.dir, "v2.db"), { whaleThresholdUnits: 100000 });
+  const calls = [], logs = [];
+  const writer = new IntelWriter({
+    store, intelPath: path.join(t.dir, "intel.json"), lookupLabel: () => null,
+    log: { log: (m) => logs.push(m), error() {} },
+    askArc: opts.askArc || (async (q, who) => { calls.push({ q, who }); return { success: true, answer: "A very large move between two wallets." }; }),
+  });
+  writer.attach();
+  const file = path.join(t.dir, "intel.json");
+  return { t, store, writer, calls, logs, file, read: () => JSON.parse(fs.readFileSync(file, "utf8")), close: async () => { await store.close(); t.cleanup(); } };
+}
+async function ingest(s, items, ts = NOWS()) {
+  const { transfers } = canonicalOf(items);
+  const blocks = [...new Set(transfers.map((x) => x.blockNumber))];
+  const cp = await s.store.getCheckpoint();
+  await s.store.commitRange({ start: cp === null ? Math.min(...blocks) : cp + 1, end: Math.max(...blocks), transfers });
+  await s.store.setBlockTimestamps(new Map(blocks.map((b) => [b, ts])));
+  await s.store.applyAggregates(); // finalizes the rows and runs the durable consumers
+}
+let tx = 100;
+const usdc = (value, o = {}) => rawLog({ from: A, to: B, value, block: 10 + (tx % 1000), index: 0, tx: tx++, ...o });
+
+test(">= 500000 writes intel.json with the legacy payload; below 500000 does not touch it", async () => {
+  const s = await setup();
+  try {
+    await ingest(s, [usdc(600000n * U18, { tx: 1, block: 10 })]);
+    const first = fs.readFileSync(s.file, "utf8");
+    const rec = JSON.parse(first);
+    assert.deepEqual(Object.keys(rec), KEYS, "same fields in the same order as the legacy payload");
+    assert.equal(rec.token, "USDC"); assert.equal(rec.amount, 600000); assert.equal(rec.tier, "LARGE");
+    assert.equal(rec.from, A.toLowerCase()); assert.equal(rec.to, B.toLowerCase()); assert.match(rec.txHash, /^0x[0-9a-f]{64}$/);
+    assert.deepEqual([rec.source, rec.direction, rec.fromScore, rec.toScore, rec.fromBehavior, rec.toBehavior, rec.fromLabel, rec.toLabel], [null, null, null, null, null, null, null, null]);
+    assert.equal(rec.text, "A very large move between two wallets."); assert.ok(!Number.isNaN(Date.parse(rec.at)));
+    assert.deepEqual(s.logs, [`intel write ${rec.txHash} 600000`], "one log line in the requested format");
+    assert.equal(s.calls.length, 1); assert.equal(s.calls[0].who, "whale-agent");
+    // 100k to just below 500k: recorded as whales, intel.json is not rewritten and the model is not called
+    await ingest(s, [usdc(150000n * U18, { block: 11 }), usdc(499999n * U18, { block: 12 }), usdc(500000n * U18 - 1n, { block: 13 })]);
+    assert.equal(fs.readFileSync(s.file, "utf8"), first, "intel.json is byte-for-byte unchanged");
+    assert.equal(s.calls.length, 1); assert.equal(s.logs.length, 1);
+    const whales = await s.store.db.get("SELECT COUNT(*) n FROM v2_whales WHERE kind = 'TRANSFER'");
+    assert.equal(whales.n, 4, "the 100k whale feed threshold is untouched: all four are whale rows");
+  } finally { await s.close(); }
+});
+
+test("a database with only 100k-499k whales never creates intel.json", async () => {
+  const s = await setup();
+  try {
+    await ingest(s, [usdc(100000n * U18, { block: 10 }), usdc(499999n * U18, { block: 11 })]);
+    assert.equal(fs.existsSync(s.file), false); assert.equal(s.calls.length, 0);
+  } finally { await s.close(); }
+});
+
+test("exactly 500000 writes, EURC works, and mint or burn never writes", async () => {
+  const s = await setup();
+  try {
+    await ingest(s, [rawLog({ emitter: T.EURC, from: A, to: B, value: 500000n * U6, block: 10, index: 0, tx: 7 })]);
+    const rec = s.read(); assert.equal(rec.token, "EURC"); assert.equal(rec.amount, 500000);
+    const before = fs.readFileSync(s.file, "utf8");
+    await ingest(s, [rawLog({ from: T.ZERO, to: B, value: 900000n * U18, block: 11, index: 0, tx: 8 }), rawLog({ from: A, to: T.ZERO, value: 900000n * U18, block: 11, index: 1, tx: 9 })]);
+    assert.equal(fs.readFileSync(s.file, "utf8"), before, "a mint and a burn of 900000 do not write");
+  } finally { await s.close(); }
+});
+
+test("one record per transaction: the largest transfer, even when the transaction spans batches", async () => {
+  const s = await setup();
+  try {
+    await ingest(s, [rawLog({ from: A, to: B, value: 600000n * U18, block: 10, index: 0, tx: 5 }), rawLog({ from: B, to: C, value: 900000n * U18, block: 10, index: 1, tx: 5 })]);
+    assert.equal(s.read().amount, 900000, "the 900000 leg, not the 600000 leg and not a sum");
+    assert.equal(s.logs.length, 1); assert.equal(s.calls.length, 1, "written once, one model call");
+    // the consumer may be handed only the smaller leg (batch boundary): the larger one is still found in the database
+    const small = canonicalOf([rawLog({ from: A, to: B, value: 600000n * U18, block: 10, index: 0, tx: 5 })]).transfers.map((x) => ({ ...x, assetRaw: x.assetRaw, blockTimestamp: NOWS() }));
+    await s.writer.handle(small);
+    assert.equal(s.read().amount, 900000);
+  } finally { await s.close(); }
+});
+
+test("when the model is unavailable the legacy fallback text is written", async () => {
+  for (const askArc of [async () => { throw new Error("boom"); }, async () => ({ success: false, error: "no key" }), async () => ({ success: true, answer: "   " })]) {
+    const s = await setup({ askArc });
+    try {
+      await ingest(s, [usdc(600000n * U18, { block: 10, tx: 1 })]);
+      assert.equal(s.read().text, "600.0K USDC transfer recorded. Model note unavailable.");
+      await ingest(s, [usdc(1500000n * U18, { block: 11, tx: 2 })]);
+      assert.equal(s.read().text, "1.50M USDC transfer recorded. Model note unavailable.");
+    } finally { await s.close(); }
+  }
+});
+
+test("the model prompt keeps the legacy rules and leaks no address, hash or score", async () => {
+  const s = await setup();
+  try {
+    await ingest(s, [usdc(750000n * U18, { block: 10, tx: 3 })]);
+    const q = s.calls[0].q, rec = s.read();
+    for (const rule of ["FORBIDDEN: any 0x address, any tx hash, any hex string", "FORBIDDEN: raw numeric scores", "FORBIDDEN: markdown of any kind", 'FORBIDDEN: the word "testnet"', "Do not say the transfer will move price, peg, or market sentiment.", "Output ONLY 2 to 4 plain English sentences."]) assert.ok(q.includes(rule), rule);
+    assert.ok(!q.includes(rec.from) && !q.includes(rec.to) && !q.includes(rec.txHash) && !/0x[0-9a-fA-F]{8,}/.test(q), "no address or hash in the prompt");
+    assert.ok(q.includes("Token: USDC") && q.includes("(tier: LARGE)") && q.includes("Transfer type: same-chain (no CCTP detected)"));
+    assert.ok(q.includes("Sender behavior: UNKNOWN") && !/whale score/.test(q), "no score is invented");
+  } finally { await s.close(); }
+});
+
+test("the prompt text has not drifted from the legacy scanner's prompt", () => {
+  const legacy = fs.readFileSync(path.join(__dirname, "../src/scanner/blockScanner.js"), "utf8");
+  const body = legacy.slice(legacy.indexOf("const agentQuestion ="), legacy.indexOf("No markdown:`;") + 14);
+  const fixed = [...body.matchAll(/`([^`]*)`/g)].map((m) => m[1]).filter((f) => !f.includes("${") && f.trim().length > 8);
+  assert.ok(fixed.length >= 20, "found the legacy prompt lines");
+  const mine = fs.readFileSync(path.join(__dirname, "../src/v2/intel-writer.js"), "utf8");
+  for (const f of fixed) assert.ok(mine.includes(f), `legacy prompt line missing from the V2 prompt: ${f.slice(0, 60)}`);
+  assert.ok(buildPrompt({ symbol: "USDC", amount: 1, sizeTier: "LARGE" }).startsWith("Write intel commentary for a whale transfer on Arc mainnet (chainId 5042)."));
+});
+
+test("an old event (catch-up or backfill) never replaces newer intel", async () => {
+  const s = await setup();
+  try {
+    await ingest(s, [usdc(600000n * U18, { block: 10, tx: 1 })], NOWS());
+    const before = fs.readFileSync(s.file, "utf8");
+    await ingest(s, [usdc(900000n * U18, { block: 11, tx: 2 })], NOWS() - MAX_AGE_SEC - 120);
+    assert.equal(fs.readFileSync(s.file, "utf8"), before); assert.equal(s.writer.stats.skippedStale, 1);
+  } finally { await s.close(); }
+});
+
+test("durable: a failed write is retried without another model call, and replay is harmless", async () => {
+  const s = await setup();
+  try {
+    let fail = true; const real = s.writer.writeFile;
+    s.writer.writeFile = (...a) => { if (fail) throw new Error("disk full"); return real(...a); };
+    await ingest(s, [usdc(600000n * U18, { block: 10, tx: 1 })]);
+    assert.equal(fs.existsSync(s.file), false, "nothing written while the disk fails");
+    const st = (await s.store.consumers.status()).consumers.intel;
+    assert.ok(st.lagRows >= 1 && st.consecutiveFailures >= 1, "the row stays queued and the failure is visible");
+    fail = false; await s.store.consumers.run({ force: true });
+    assert.equal(s.read().amount, 600000); assert.equal(s.calls.length, 1, "the retry reused the model note");
+    assert.equal((await s.store.consumers.status()).consumers.intel.lagRows, 0);
+    const again = canonicalOf([usdc(600000n * U18, { block: 10, tx: 1 })]).transfers.map((x) => ({ ...x, blockTimestamp: NOWS() }));
+    await s.writer.handle(again); await s.writer.handle(again);
+    assert.equal(s.read().amount, 600000, "replaying the same row rewrites the same record");
+  } finally { await s.close(); }
+});
+
+test("no database schema change, and intel.json is git-ignored", async () => {
+  const s = await setup();
+  try {
+    const before = (await s.store.db.all("SELECT name FROM sqlite_master ORDER BY name")).map((r) => r.name);
+    await ingest(s, [usdc(600000n * U18, { block: 10, tx: 1 })]);
+    assert.deepEqual((await s.store.db.all("SELECT name FROM sqlite_master ORDER BY name")).map((r) => r.name), before, "the writer creates no table or index");
+  } finally { await s.close(); }
+  const gi = fs.readFileSync(path.join(__dirname, "../.gitignore"), "utf8");
+  assert.match(gi, /^data\/intel\.json$/m); assert.match(gi, /^data\/\*\.db\*$/m);
+});

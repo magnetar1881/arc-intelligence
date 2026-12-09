@@ -68,6 +68,11 @@ class V2Runtime {
     const { SignalEngine } = require("./signals");
     this.signals = new SignalEngine({ store: this.store, cfg, log: this.log });
     this.signals.attach();
+    // intel.json for transfers >= 500000, as the legacy scanner wrote it (the legacy scanner does not run in adaptive mode).
+    // The file sits next to the database, which is data/intel.json with the default V2_DB_PATH.
+    const { IntelWriter } = require("./intel-writer");
+    this.intel = new IntelWriter({ store: this.store, log: this.log, intelPath: path.join(path.dirname(cfg.db.path), "intel.json") });
+    this.intel.attach();
     if (cfg.features.sentinel) {
       const { Sentinel } = require("./security/sentinel");
       this.sentinel = new Sentinel({ store: this.store, cfg, log: this.log });
@@ -156,6 +161,7 @@ class V2Runtime {
       base.sentinel = { ...this.sentinel.stats, incidentAddresses: this.sentinel.index.size, sources };
     } else base.sentinel = null;
     base.signals = this.signals ? this.signals.stats || null : null;
+    base.intel = this.intel ? this.intel.stats : null;
     if (this.store) { try { base.consumers = await this.store.consumers.status(); } catch (_) { base.consumers = null; } }
     base.maintenance = this.maintenance;
     base.shadowReport = this.shadowReport ? { endedAt: this.shadowReport.endedAt } : null;

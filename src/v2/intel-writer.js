@@ -1,0 +1,125 @@
+"use strict";
+// intel.json for the V2 adaptive pipeline. Same threshold, payload, prompt rules and fallback as the legacy
+// src/scanner/blockScanner.js, which is not used when SCANNER_MODE=adaptive. It runs as a durable consumer
+// (see consumers.js), so a crash or a failed write is retried, and it never touches the database schema.
+//
+// Parity notes (kept on purpose, see docs/INTEL.md):
+// - Only transfers >= 500000 USDC/EURC write the file; 100k to 499,999 stay in the whale feed only.
+// - source and direction are null: the legacy CCTP detector compares against truncated 20-byte constants
+//   and can never match, so legacy records carry no CCTP tag either.
+// - fromScore/toScore/fromBehavior/toBehavior are null: the legacy whale score is only maintained by the legacy
+//   scanner (frozen in adaptive mode) and the legacy stats query never returned a behavior column.
+
+const fs = require("fs");
+const path = require("path");
+const { thresholdRaw, formatUnits, ASSET_DECIMALS } = require("./amounts");
+const { rowToTransfer } = require("./aggregates");
+
+const INTEL_THRESHOLD = 500000; // same constant as the legacy scanner; deliberately not configurable
+const DEFAULT_INTEL_PATH = path.join(__dirname, "../../data/intel.json");
+const MAX_AGE_SEC = 3600; // an old event (catch-up, backfill) must never replace newer intel
+const ASSETS = new Set(["USDC", "EURC"]);
+
+const fmtAmt = (amount) => (amount >= 1e6 ? (amount / 1e6).toFixed(2) + "M" : amount >= 1e3 ? (amount / 1e3).toFixed(1) + "K" : String(amount));
+
+// The legacy prompt, verbatim. The values that depend on stats the V2 path does not have are fixed to the legacy "unknown" wording.
+function buildPrompt({ symbol, amount, sizeTier }) {
+  const cctpLine = `Transfer type: same-chain (no CCTP detected)\n`;
+  return `Write intel commentary for a whale transfer on Arc mainnet (chainId 5042). ` +
+    `Output ONLY 2 to 4 plain English sentences. Nothing else.\n` +
+    `\n` +
+    `ABSOLUTE RULES — violating any of these makes the output wrong:\n` +
+    `1. FORBIDDEN: any 0x address, any tx hash, any hex string. Say "the sender", "the receiver", "the counterparty" instead.\n` +
+    `2. FORBIDDEN: raw numeric scores. Say "high-scoring wallet" or "low-scoring wallet" instead.\n` +
+    `3. FORBIDDEN: markdown of any kind — no asterisks, no hashes, no bullets, no backticks, no bold, no italic, no lists.\n` +
+    `4. FORBIDDEN: the word "testnet". This is Arc mainnet only.\n` +
+    `5. FORBIDDEN: more than 4 sentences or any header/title line.\n` +
+    `\n` +
+    `STABLECOINS (USDC, EURC on Arc):\n` +
+    `- Do not say the transfer will move price, peg, or market sentiment.\n` +
+    `- Do not say it will drain or add protocol liquidity unless the to/from address was given to you as a pool or vault label.\n` +
+    `- A 100k–few million USDC/EURC move is routine treasury or rebalancing.\n` +
+    `- One clause max on size. No "caution: price impact".\n` +
+    `- If you have no pool, bridge, or CCTP label for either address, say it is a transfer between wallets.\n` +
+    `\n` +
+    `REQUIRED content (all in plain prose, addresses already shown above UI):\n` +
+    `- Size in human terms (e.g. "a very large move", "a mid-sized transfer").\n` +
+    `- Which side looks stronger and why in one clause.\n` +
+    `- One caution.\n` +
+    `- If behavior is UNKNOWN, say it once. Do not invent labels.\n` +
+    `- If transfer type is CCTP: mention it crossed chains via CCTP in one clause. No source chain unless destinationChain is present.\n` +
+    `- If transfer type is same-chain: do NOT say bridge, CCTP, Gateway, or "from Ethereum".\n` +
+    `\n` +
+    `Transfer data (DO NOT repeat these values in your output):\n` +
+    `Token: ${symbol}\n` +
+    `Amount: ${amount.toLocaleString()} ${symbol} (tier: ${sizeTier})\n` +
+    cctpLine +
+    `Sender behavior: UNKNOWN\n` +
+    `Receiver behavior: UNKNOWN\n` +
+    `Token risk: n/a\n` +
+    `\n` +
+    `Write the 2-4 sentence commentary now. No addresses. No scores. No markdown:`;
+}
+
+class IntelWriter {
+  constructor({ store, log = console, askArc = null, lookupLabel = null, intelPath = DEFAULT_INTEL_PATH, now = Date.now, writeFile = fs.writeFileSync, aiTimeoutMs = 10000 }) {
+    this.store = store; this.log = log; this.intelPath = intelPath; this.now = now; this.writeFile = writeFile; this.aiTimeoutMs = aiTimeoutMs;
+    this.askArc = askArc || ((q, who) => require("../appkit/askArc").askArc(q, who));
+    this.lookupLabel = lookupLabel || ((a) => require("../database/labels").lookupLabel(a));
+    this.largeTier = Number(process.env.LARGE_TRANSFER_THRESHOLD || 250000); // same env as the legacy tier rule
+    this.noteCache = new Map(); // txHash -> text, so a retried write does not call the model again
+    this.stats = { written: 0, skippedStale: 0, lastError: null };
+  }
+
+  interested(t) { return t.kind === "TRANSFER" && ASSETS.has(t.asset) && t.assetRaw >= thresholdRaw(t.asset, INTEL_THRESHOLD); }
+
+  attach() { this.store.consumers.register("intel", { interested: (t) => this.interested(t), handle: (rows) => this.handle(rows) }); }
+
+  // The file holds one record, so only the latest large transaction of a batch can be its final content.
+  async handle(rows) {
+    const big = rows.filter((t) => this.interested(t)).sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+    if (!big.length) return;
+    const latest = big[big.length - 1];
+    const best = await this.largestOfTx(latest, big);
+    if (!best) return;
+    if (this.now() / 1000 - best.blockTimestamp > MAX_AGE_SEC) { this.stats.skippedStale += 1; this.log.log && this.log.log(`intel skip (older than ${MAX_AGE_SEC / 60} min) ${best.txHash}`); return; }
+    const amount = Number(formatUnits(best.assetRaw.toString(), ASSET_DECIMALS[best.asset]));
+    const sizeTier = amount >= this.largeTier ? "LARGE" : "STANDARD";
+    const fromLbl = this.lookupLabel(best.from), toLbl = this.lookupLabel(best.to);
+    const text = await this.note(best, amount, sizeTier);
+    const intel = {
+      at: new Date(this.now()).toISOString(), txHash: best.txHash, from: String(best.from).toLowerCase(), to: String(best.to).toLowerCase(),
+      token: best.asset, amount, tier: sizeTier, source: null, direction: null,
+      fromScore: null, toScore: null, fromBehavior: null, toBehavior: null,
+      fromLabel: fromLbl ? fromLbl.label : null, toLabel: toLbl ? toLbl.label : null, text,
+    };
+    try { this.writeFile(this.intelPath, JSON.stringify(intel), "utf8"); }
+    catch (e) { this.stats.lastError = e.message; this.log.error && this.log.error("intel.json write failed:", e.message); throw e; } // durable: retried
+    this.stats.written += 1; this.noteCache.delete(best.txHash);
+    this.log.log && this.log.log(`intel write ${best.txHash} ${amount}`);
+  }
+
+  // One record per transaction: the largest transfer, so a transaction with several transfers is never counted twice.
+  async largestOfTx(latest, batchRows) {
+    const rows = await this.store.db.all("SELECT * FROM v2_transfers WHERE chain_id = ? AND tx_hash = ? AND kind = 'TRANSFER'", [latest.chainId, latest.txHash]).catch(() => []);
+    const all = [...rows.map(rowToTransfer), ...batchRows.filter((t) => t.txHash === latest.txHash)].filter((t) => this.interested(t));
+    const amountOf = (t) => Number(formatUnits(t.assetRaw.toString(), ASSET_DECIMALS[t.asset]));
+    return all.reduce((m, t) => (!m || amountOf(t) > amountOf(m) ? t : m), null);
+  }
+
+  async note(t, amount, sizeTier) {
+    if (this.noteCache.has(t.txHash)) return this.noteCache.get(t.txHash);
+    let text = null;
+    try {
+      const timeout = new Promise((_, rej) => { const h = setTimeout(() => rej(new Error("model note timed out")), this.aiTimeoutMs); h.unref && h.unref(); });
+      const a = await Promise.race([this.askArc(buildPrompt({ symbol: t.asset, amount, sizeTier }), "whale-agent"), timeout]);
+      if (a && a.success && a.answer && String(a.answer).trim()) text = String(a.answer).trim();
+    } catch (err) { this.log.error && this.log.error("intel skip", t.txHash, err && err.message); }
+    if (!text) text = `${fmtAmt(amount)} ${t.asset} transfer recorded. Model note unavailable.`;
+    this.noteCache.set(t.txHash, text);
+    if (this.noteCache.size > 50) this.noteCache.delete(this.noteCache.keys().next().value);
+    return text;
+  }
+}
+
+module.exports = { IntelWriter, buildPrompt, INTEL_THRESHOLD, DEFAULT_INTEL_PATH, MAX_AGE_SEC };
