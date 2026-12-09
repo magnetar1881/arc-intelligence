@@ -45,7 +45,9 @@
     ctx.appendChild(E("div", { text: "Unique counterparties: " + d.uniqueCounterparties.count + " (" + d.uniqueCounterparties.scope + ")." }));
     ctx.appendChild(E("div", { text: "Last 24h: " + d.activityChange.last24h.count + " transfers, previous 24h: " + d.activityChange.previous24h.count + "." }));
     (d.labels || []).forEach(function (l) { ctx.appendChild(E("div", {}, [E("span", { class: "tag fact", text: "verified label" }), l.label + " (" + l.category + ") ", l.sourceUrl ? L.link(l.sourceUrl, "source") : null])); });
-    if (d.protocol) ctx.appendChild(E("div", {}, [E("span", { class: "tag fact", text: "protocol" }), d.protocol.name || d.protocol.id]));
+    if (d.protocol) ctx.appendChild(d.protocol.verification_status === "verified"
+      ? E("div", {}, [E("span", { class: "tag fact", text: "protocol" }), d.protocol.name || d.protocol.id])
+      : E("div", {}, [E("span", { class: "tag unverified", text: "unverified" }), (d.protocol.name || d.protocol.id) + " (address supplied by the project team, not independently verified)"]));
     (d.security || []).forEach(function (x) { ctx.appendChild(E("div", {}, [E("span", { class: "tag fact", text: "verified incident record" }), (x.title || x.incidentId || "incident") + " (" + (x.role || "linked") + ") ", x.sourceUrl ? L.link(x.sourceUrl, "source") : null])); });
     if (!(d.labels || []).length && !d.protocol && !(d.security || []).length) ctx.appendChild(E("div", { text: "No verified label, protocol or security record is linked to this address." }));
     out.appendChild(ctx);

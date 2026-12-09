@@ -77,7 +77,7 @@ In adaptive mode the legacy scanner is not started (one authoritative writer). L
 ## 6. Protocol intelligence and Sentinel
 
 ```bash
-PROTOCOL_INTEL_ENABLED=true      # loads the verified registry (adaptive mode)
+PROTOCOL_INTEL_ENABLED=true      # loads the registry (adaptive mode); only verified entries form flow groups
 SENTINEL_ENABLED=true            # incidents come only from verified records you add; none are shipped
 pm2 restart arc-whale --update-env
 ```

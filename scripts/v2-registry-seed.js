@@ -11,6 +11,7 @@ const path = require("path");
 const ARC_DOC = "https://docs.arc.io/arc/references/contract-addresses.md";
 const PEACH_DOC = "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md";
 const OUT = path.join(__dirname, "../src/v2/registry/official-arc.json");
+const { preserveUnverified } = require("./lib/registry-preserve");
 const ADDR = /0x[0-9a-fA-F]{40}/;
 
 async function fetchText(url) {
@@ -84,6 +85,12 @@ async function main() {
   ].map(([label, address, category]) => ({ label, address, category, sourceUrl: ARC_DOC }));
 
   const doc = { generatedBy: "scripts/v2-registry-seed.js", verifiedAt, sources: [{ name: "Arc contract addresses (official)", url: ARC_DOC }, { name: "Peach Arc Aggregator contract addresses (protocol docs)", url: PEACH_DOC }], protocols: protocols.map((p) => ({ ...p, verificationStatus: "verified", verifiedAt })), labels: labels.map((l) => ({ ...l, verificationStatus: "verified", verifiedAt })) };
+  // keep provisional entries that are not produced from the official pages (for example a project team's own submission)
+  const existing = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null;
+  const merged = preserveUnverified(doc.protocols, existing);
+  doc.protocols = merged.protocols;
+  if (merged.preserved.length) console.log(`preserved unverified entries: ${merged.preserved.join(", ")}`);
+  require("../src/v2/registry").validateRegistry(doc); // fail before writing if the merged document is invalid
   const count = doc.protocols.reduce((n, p) => n + p.addresses.length, 0);
   console.log(`protocols: ${doc.protocols.length}, protocol addresses: ${count}, labels: ${doc.labels.length}`);
   for (const p of doc.protocols) console.log(`  ${p.id}: ${p.addresses.map((a) => a.role).join(", ")}`);

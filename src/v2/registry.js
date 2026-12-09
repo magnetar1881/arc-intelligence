@@ -1,5 +1,6 @@
 "use strict";
-// Protocol and label registry (spec section 15). Entries come from official documentation only.
+// Protocol and label registry (spec section 15). Verified entries come from official documentation. A provisional entry (for example
+// addresses supplied by a project team) may be listed as 'unverified'; it never creates a flow group (see buildResolver).
 // External or hand edited data is untrusted: it is validated, sanitized and never trusted blindly.
 
 const fs = require("fs");

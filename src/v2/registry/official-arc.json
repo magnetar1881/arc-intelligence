@@ -156,6 +156,28 @@
       ],
       "verificationStatus": "verified",
       "verifiedAt": "2026-11-30"
+    },
+    {
+      "id": "pulserank",
+      "name": "PulseRank",
+      "category": "infrastructure",
+      "website": "https://www.pulserank.tech/",
+      "docsUrl": null,
+      "coverageNote": "Addresses and the V2.3 description (USDC streaming, team-reported) were supplied directly by the PulseRank team; public documentation, ABI and GitHub source are not yet supplied. Unverified, so excluded from flow aggregation. The treasury is unset: the zero address is not a registered contract. V3 is not included (no contract details yet).",
+      "addresses": [
+        {
+          "address": "0x43d74ece631598746e137cc43a81dfe5c8565ad1",
+          "role": "PulseRegistry",
+          "sourceUrl": "https://www.pulserank.tech/"
+        },
+        {
+          "address": "0xf2abae8d8d070d94f948bd86474dfdd5158b87f9",
+          "role": "PulseStreamV2",
+          "sourceUrl": "https://www.pulserank.tech/"
+        }
+      ],
+      "verificationStatus": "unverified",
+      "verifiedAt": null
     }
   ],
   "labels": [
