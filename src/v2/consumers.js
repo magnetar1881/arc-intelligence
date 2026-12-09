@@ -11,7 +11,7 @@
 
 const { rowToTransfer } = require("./aggregates");
 
-const CONSUMER_BITS = Object.freeze({ signals: 1, sentinel: 2 });
+const CONSUMER_BITS = Object.freeze({ signals: 1, sentinel: 2, intel: 4 });
 
 class ConsumerHub {
   constructor(store, { batch = 200, maxRowAttempts = 5, now = Date.now, log = console } = {}) {

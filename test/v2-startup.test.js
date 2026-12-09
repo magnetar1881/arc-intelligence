@@ -117,3 +117,37 @@ test("shutdown cancels a running shadow comparison gracefully and writes no prod
     assert.equal(fs.existsSync(path.join(dir, "v2.db")), false, "shadow mode never created the production V2 database");
   } finally { await mock.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("adaptive runtime writes intel.json only for transfers >= 500000, next to the database; legacy mode registers nothing", async () => {
+  const savedKey = process.env.GROQ_API_KEY; delete process.env.GROQ_API_KEY; // no live model call from a test: the fallback text is used
+  const tsBase = Math.floor(Date.now() / 1000) - 700;
+  const big = rawLog({ from: addr(0xa1), to: addr(0xb2), value: 600000n * U18, block: 12, index: 0, tx: 2 });
+  const dir = mk(), dirSmall = mk(), dirLegacy = mk();
+  const mock = await startMockRpc({ head: 60, tsBase, logs: [whale(10, 1), big] });
+  const mockSmall = await startMockRpc({ head: 60, tsBase, logs: [whale(10, 1), rawLog({ from: addr(0xa1), to: addr(0xb2), value: 499999n * U18, block: 12, index: 0, tx: 3 })] });
+  const rt = new V2Runtime({ env: envFor(dir, mock.url), log: quiet, statfs: async () => 2 ** 40 });
+  const small = new V2Runtime({ env: envFor(dirSmall, mockSmall.url), log: quiet, statfs: async () => 2 ** 40 });
+  try {
+    await rt.start();
+    assert.ok(rt.intel && rt.store.consumers.consumers.has("intel"), "registered as a durable consumer in adaptive mode");
+    const file = path.join(dir, "intel.json");
+    assert.equal(fs.existsSync(file), false, "nothing is written at boot");
+    await wait(() => fs.existsSync(file));
+    const rec = JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.equal(rec.amount, 600000); assert.equal(rec.token, "USDC"); assert.equal(rec.tier, "LARGE");
+    assert.equal(rec.text, "600.0K USDC transfer recorded. Model note unavailable.");
+    assert.equal(rt.snapshot ? (await rt.snapshot()).intel.written : 1, 1, "visible in the protected diagnostics");
+
+    await small.start();
+    await wait(async () => (await small.store.getCheckpoint()) >= 50);
+    await wait(async () => (await small.store.consumers.status()).consumers.intel.lagRows === 0 && (await small.store.db.get("SELECT COUNT(*) n FROM v2_whales")).n === 2);
+    assert.equal(fs.existsSync(path.join(dirSmall, "intel.json")), false, "100k to 499,999 are whale rows only: no intel.json");
+
+    const legacy = new V2Runtime({ env: { SCANNER_MODE: "legacy", RPC_URL: mock.url, V2_DB_PATH: path.join(dirLegacy, "v2.db") }, log: quiet });
+    await legacy.start(); assert.equal(legacy.intel, undefined, "legacy mode keeps the legacy scanner's own intel writing"); await legacy.stop();
+  } finally {
+    await rt.stop(); await small.stop(); await mock.close(); await mockSmall.close();
+    if (savedKey !== undefined) process.env.GROQ_API_KEY = savedKey;
+    for (const d of [dir, dirSmall, dirLegacy]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
