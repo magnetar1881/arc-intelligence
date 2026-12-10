@@ -56,13 +56,14 @@ test("the AchSwap entry is verified and holds exactly the nine documented contra
   assert.ok(p.coverageNote.length <= 400 && /not registered/.test(p.coverageNote) && /not swap volume, TVL, liquidity or revenue/.test(p.coverageNote));
 });
 
-test("nothing third-party, no token, no zero address and no helper contract was registered; PulseRank is untouched", () => {
+test("nothing third-party, no token, no zero address and no helper contract is an AchSwap address; PulseRank is untouched", () => {
   const text = fs.readFileSync(SEED, "utf8").toLowerCase();
   const ach = R.loadSeed().protocols.find((x) => x.id === "achswap").addresses.map((a) => a.address);
+  const registeredElsewhere = new Set(["LI.FI diamond", "KyberSwap router", "Uniswap V4 PoolManager"]); // their own protocols now (see v2-dex-protocols.test.js)
   for (const [name, address] of Object.entries(NOT_REGISTERED)) {
-    if (name === "USDC ERC-20" || name === "EURC") continue; // the two stablecoins are existing, verified token LABELS from the Arc page (not AchSwap addresses)
     assert.ok(!ach.includes(address.toLowerCase()), `${name} must not be an AchSwap address`);
-    if (!["Permit2"].includes(name)) assert.ok(!text.includes(address.toLowerCase()), `${name} must not be in the registry at all`);
+    if (["USDC ERC-20", "EURC", "Permit2"].includes(name) || registeredElsewhere.has(name)) continue; // existing token/Permit2 labels, or registered under their own protocol
+    assert.ok(!text.includes(address.toLowerCase()), `${name} must not be in the registry at all`);
   }
   const pulse = R.loadSeed().protocols.find((x) => x.id === "pulserank");
   assert.deepEqual([pulse.verificationStatus, pulse.verifiedAt, pulse.addresses.length], ["unverified", null, 2], "PulseRank stays unverified");
@@ -76,7 +77,11 @@ test("the resolver puts exactly the nine AchSwap addresses in its groups and lea
     for (const [address] of EXPECTED) assert.deepEqual(resolve(address.toLowerCase()), ["protocol:achswap", "label:dex-aggregator"], address);
     assert.deepEqual(resolve("0x2528f3190603b85a155d48c31946703d71f921ed"), ["protocol:peach-aggregator", "label:dex-aggregator"], "Peach unchanged");
     assert.deepEqual(resolve("0x43d74ece631598746e137cc43a81dfe5c8565ad1"), [], "PulseRank still in no group");
-    for (const [name, a] of Object.entries(NOT_REGISTERED)) if (!["USDC ERC-20", "EURC", "Permit2"].includes(name)) assert.deepEqual(resolve(a.toLowerCase()), [], `${name} is in no group`);
+    const own = { "LI.FI diamond": ["protocol:lifi", "label:dex-aggregator"], "KyberSwap router": ["protocol:kyberswap", "label:dex-aggregator"], "Uniswap V4 PoolManager": ["protocol:uniswap", "label:dex"] };
+    for (const [name, a] of Object.entries(NOT_REGISTERED)) {
+      if (["USDC ERC-20", "EURC", "Permit2"].includes(name)) continue;
+      assert.deepEqual(resolve(a.toLowerCase()), own[name] || [], `${name} resolves to its own protocol (or to nothing), never to AchSwap`);
+    }
   } finally { await store.close(); t.cleanup(); }
 });
 
@@ -115,7 +120,7 @@ test("list and detail API show AchSwap as verified with its documentation link; 
     assert.deepEqual({ name: a.name, category: a.category, website: a.website, docsUrl: a.docsUrl, verificationStatus: a.verificationStatus, verifiedAt: a.verifiedAt, registeredAddresses: a.registeredAddresses, activityAvailable: a.activityAvailable },
       { name: "AchSwap", category: "dex-aggregator", website: "https://trade.achswap.app/", docsUrl: DOC, verificationStatus: "verified", verifiedAt: "2026-12-10", registeredAddresses: 9, activityAvailable: true });
     assert.equal(list.find((x) => x.id === "pulserank").verificationStatus, "unverified");
-    assert.equal(list.filter((x) => x.verificationStatus === "verified").length, 6);
+    assert.equal(list.filter((x) => x.verificationStatus === "verified").length, 11);
     const d = (await s.get("/protocols/achswap")).body.data;
     assert.equal(d.registeredAddresses.length, 9); assert.ok(d.registeredAddresses.every((x) => x.verificationStatus === "verified" && x.sourceUrl === DOC && x.role));
   } finally { await s.cleanup(); }
@@ -140,5 +145,5 @@ test("Protocols page lists AchSwap as verified with its addresses, roles and doc
 test("a registry regeneration keeps AchSwap, and the methodology names its documentation", () => {
   const existing = { protocols: [{ id: "achswap", verificationStatus: "verified" }, { id: "pulserank", verificationStatus: "unverified" }, { id: "old-official", verificationStatus: "verified" }] };
   assert.deepEqual(preserveUnverified([{ id: "circle-cctp", verificationStatus: "verified" }], existing).protocols.map((p) => p.id), ["circle-cctp", "achswap", "pulserank"], "unknown verified entries are still dropped");
-  assert.match(fs.readFileSync(path.join(__dirname, "../docs/METHODOLOGY.md"), "utf8"), /AchSwap was checked by hand against its documentation/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../docs/METHODOLOGY.md"), "utf8"), /AchSwap, Uniswap v4, KyberSwap, Synthra and UnitFlow their own documentation/);
 });

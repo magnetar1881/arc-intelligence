@@ -16,7 +16,7 @@ const SEED = path.join(__dirname, "../src/v2/registry/official-arc.json");
 const REGISTRY = "0x43d74ece631598746e137cc43a81dfe5c8565ad1", STREAM = "0xf2abae8d8d070d94f948bd86474dfdd5158b87f9";
 const ZERO = "0x" + "0".repeat(40), SITE = "https://www.pulserank.tech/";
 const CCTP_MESSENGER = "0x28b5a0e9c621a5badaa536219b3a228c8168cf5d";
-const VERIFIED_IDS = ["circle-cctp", "circle-gateway", "stablefx", "usyc", "peach-aggregator", "achswap"];
+const VERIFIED_IDS = ["circle-cctp", "circle-gateway", "stablefx", "usyc", "peach-aggregator", "achswap", "uniswap", "kyberswap", "lifi", "synthra", "unitflow"];
 const origin = (h) => h.base.replace("/api/v2", "");
 const text = (p) => p.texts();
 const NOW = Math.floor(Date.now() / 1000);
@@ -55,7 +55,7 @@ test("the verified protocols and the labels are untouched, and nothing but Pulse
   const reg = R.loadSeed();
   assert.deepEqual(reg.protocols.filter((p) => p.verificationStatus === "verified").map((p) => p.id), VERIFIED_IDS);
   assert.deepEqual(reg.protocols.filter((p) => p.verificationStatus !== "verified").map((p) => p.id), ["pulserank"]);
-  assert.equal(reg.protocols.filter((p) => p.verificationStatus === "verified").reduce((n, p) => n + p.addresses.length, 0), 26); // 17 from Arc and Peach documentation + 9 AchSwap
+  assert.equal(reg.protocols.filter((p) => p.verificationStatus === "verified").reduce((n, p) => n + p.addresses.length, 0), 54); // 17 from Arc and Peach documentation + 9 AchSwap + 28 from the Uniswap, KyberSwap, LI.FI, Synthra and UnitFlow sources
   assert.equal(reg.labels.length, 10); assert.ok(reg.labels.every((l) => l.verificationStatus === "verified"));
 });
 
@@ -136,7 +136,7 @@ test("Protocols page: Unverified badge, team-supplied explanation, addresses, an
     // verified cards render exactly as before
     assert.match(t, /Circle CCTP/); assert.match(t, /6 registered addresses · verified 2026-11-30/); assert.match(t, /official source/);
     const btns = p.all((n) => n.tagName === "BUTTON");
-    assert.equal(btns.filter((n) => /View activity/.test(n.textContent)).length, 6, "every verified protocol keeps 'View activity'");
+    assert.equal(btns.filter((n) => /View activity/.test(n.textContent)).length, 11, "every verified protocol keeps 'View activity'");
     const pulse = btns.find((n) => /View addresses/.test(n.textContent)); assert.ok(pulse, "PulseRank offers addresses, not activity");
     assert.ok(!/View activity/.test(pulse.textContent));
     pulse.fire("click"); await settle(500);

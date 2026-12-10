@@ -1,9 +1,9 @@
 "use strict";
 // scripts/v2-registry-seed.js rebuilds src/v2/registry/official-arc.json from the official documentation pages.
 // Entries that did not come from those pages (provisional, unverified, supplied by a project team) must survive a regeneration.
-// Verified entries that were checked by hand against a project's OWN documentation, not produced from the Arc and Peach pages above.
-// Without this list a regeneration would silently drop them. (AchSwap: https://docs.achswap.app/technical/contract-addresses/)
-const PROJECT_VERIFIED_IDS = new Set(["achswap"]);
+// Verified entries that were checked against a project's OWN documentation or official repository, not produced from the Arc and Peach pages above.
+// Without this list a regeneration would silently drop them. (AchSwap, Uniswap v4, KyberSwap, LI.FI, Synthra, UnitFlow: see each entry's docsUrl)
+const PROJECT_VERIFIED_IDS = new Set(["achswap", "uniswap", "kyberswap", "lifi", "synthra", "unitflow"]);
 
 function preserveUnverified(generated, existing) {
   const ids = new Set(generated.map((p) => p.id));

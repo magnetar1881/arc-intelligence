@@ -34,14 +34,14 @@ async function ingest(store, items, ts = TS) {
 test("the committed registry seed is valid, verified, sourced from https pages and has no duplicate addresses", () => {
   const reg = R.loadSeed();
   const verified = reg.protocols.filter((p) => p.verificationStatus === "verified");
-  assert.equal(verified.length, 6, "the five Arc and Peach protocols are unchanged, plus AchSwap");
+  assert.equal(verified.length, 11, "the five Arc and Peach protocols are unchanged, plus six DEX and aggregator entries from their own documentation");
   assert.deepEqual(reg.protocols.filter((p) => p.verificationStatus !== "verified").map((p) => p.id), ["pulserank"], "the only provisional entry is the team-submitted PulseRank record");
   const all = [...reg.protocols.flatMap((p) => p.addresses.map((a) => a.address)), ...reg.labels.map((l) => l.address)];
   assert.equal(new Set(all).size, all.length);
   for (const p of verified) {
     assert.equal(p.verificationStatus, "verified");
     assert.match(p.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
-    for (const a of p.addresses) { assert.match(a.address, /^0x[0-9a-f]{40}$/); assert.match(a.sourceUrl, /^https:\/\/(docs\.arc\.io|docs\.peach\.ag|docs\.achswap\.app)\//); }
+    for (const a of p.addresses) { assert.match(a.address, /^0x[0-9a-f]{40}$/); assert.match(a.sourceUrl, /^https:\/\/((docs\.arc\.io|docs\.peach\.ag|docs\.achswap\.app|docs\.uniswap\.org|docs\.kyberswap\.com|docs\.synthra\.org|docs\.unitflow\.finance)\/|github\.com\/lifinance\/contracts\/blob\/main\/deployments\/arc\.json$)/); }
   }
   const peach = reg.protocols.find((p) => p.id === "peach-aggregator");
   assert.ok(peach.addresses.some((a) => a.address === "0x2528f3190603b85a155d48c31946703d71f921ed")); // router proxy documented by Peach
@@ -92,8 +92,8 @@ test("activation is gated by the feature flag and writes nothing when disabled",
     assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_protocols")).n, 0);
     const on = await R.activateRegistry(store, loadConfig({ PROTOCOL_INTEL_ENABLED: "true" }), { log() {} });
     assert.equal(on.enabled, true);
-    assert.equal(on.protocols, 7);
-    assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_protocols")).n, 7);
+    assert.equal(on.protocols, 12);
+    assert.equal((await store.db.get("SELECT COUNT(*) n FROM v2_protocols")).n, 12);
   } finally { await store.close(); t.cleanup(); }
 });
 

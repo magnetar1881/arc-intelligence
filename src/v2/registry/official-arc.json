@@ -215,6 +215,206 @@
       "verifiedAt": "2026-12-10"
     },
     {
+      "id": "uniswap",
+      "name": "Uniswap",
+      "category": "dex",
+      "website": "https://uniswap.org/",
+      "docsUrl": "https://docs.uniswap.org/contracts/v4/deployments",
+      "coverageNote": "Uniswap's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue. Only Uniswap v4 is registered: v2 and v3 on Arc are not listed in Uniswap's own deployment pages.",
+      "addresses": [
+        {
+          "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "role": "PoolManager (v4)",
+          "sourceUrl": "https://docs.uniswap.org/contracts/v4/deployments"
+        },
+        {
+          "address": "0x6049c9a0e26405c0985f9e3685c87d0ae917f82b",
+          "role": "PositionManager (v4)",
+          "sourceUrl": "https://docs.uniswap.org/contracts/v4/deployments"
+        },
+        {
+          "address": "0x4fca4a51ab4f23a7447b3284fbd7d73289a89fb1",
+          "role": "Universal Router (v4)",
+          "sourceUrl": "https://docs.uniswap.org/contracts/v4/deployments"
+        },
+        {
+          "address": "0x8702463e73f74d0b6765abceb314ef07acb92650",
+          "role": "Universal Router 2.1.2 (v4)",
+          "sourceUrl": "https://docs.uniswap.org/contracts/v4/deployments"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-10"
+    },
+    {
+      "id": "kyberswap",
+      "name": "KyberSwap",
+      "category": "dex-aggregator",
+      "website": "https://kyberswap.com/",
+      "docsUrl": "https://docs.kyberswap.com/developer-guide/aggregator-api/contracts",
+      "coverageNote": "KyberSwap's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "addresses": [
+        {
+          "address": "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+          "role": "MetaAggregationRouterV2",
+          "sourceUrl": "https://docs.kyberswap.com/developer-guide/aggregator-api/contracts"
+        },
+        {
+          "address": "0x6868d319c8c9a78f7d39dc3602c5c917315132d7",
+          "role": "KSAggregationRouterV3 (legacy router)",
+          "sourceUrl": "https://docs.kyberswap.com/developer-guide/aggregator-api/contracts"
+        },
+        {
+          "address": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+          "role": "AggregationExecutorProxy",
+          "sourceUrl": "https://docs.kyberswap.com/developer-guide/aggregator-api/contracts"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-10"
+    },
+    {
+      "id": "lifi",
+      "name": "LI.FI",
+      "category": "dex-aggregator",
+      "website": "https://li.fi/",
+      "docsUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json",
+      "coverageNote": "LI.FI's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "addresses": [
+        {
+          "address": "0xa4072583658fae592a3506a42431cb6316a8d40b",
+          "role": "LiFiDiamond",
+          "sourceUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json"
+        },
+        {
+          "address": "0x0e76008a3c431bc818faf6b76a809bc285896d46",
+          "role": "ERC20Proxy",
+          "sourceUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json"
+        },
+        {
+          "address": "0x7cfa0f3a811aeb3ac454f344aacaba16aafe828c",
+          "role": "Executor",
+          "sourceUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json"
+        },
+        {
+          "address": "0x0604811f11863aa7904cf07c27875c80134744c7",
+          "role": "FeeCollector",
+          "sourceUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json"
+        },
+        {
+          "address": "0x9048ab4e896af38e2c3d001aa1d7fb7668739e1d",
+          "role": "Permit2Proxy",
+          "sourceUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-10"
+    },
+    {
+      "id": "synthra",
+      "name": "Synthra",
+      "category": "dex",
+      "website": "https://synthra.org/",
+      "docsUrl": "https://docs.synthra.org/docs/contract-addresses",
+      "coverageNote": "Synthra's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "addresses": [
+        {
+          "address": "0x84169f9adf4f5f0e483bfc350498a85b1d7ec638",
+          "role": "V3.1 Factory",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x800ffd3d737bf069d5ac62297b1f718776a18929",
+          "role": "V3.1 Universal Router",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x0abd8a8f8c6188c55f7e817273fcb7d9c3699962",
+          "role": "V3.1 SwapRouter02",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x41509704163f11406debe9c69da1eefab235f1f8",
+          "role": "V3.1 NonfungiblePositionManager",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0xd8e1943a7de8d52bf1ad0f3f83c697b4634897a2",
+          "role": "LaunchPadV2",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0xc7d35a3d61bc1fedbadda7dc962d7ae2dc35969d",
+          "role": "V3MigratorV2",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x6307fc239c7964942c1bffe51930e55606619c74",
+          "role": "V3 (legacy) Factory",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0xe4c51d643a7d6d94be2646e482c59cf681b7aceb",
+          "role": "V3 (legacy) Universal Router",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0xa50ede66a573ee5bb37e28af5789b76ae5feb828",
+          "role": "V3 (legacy) SwapRouter02",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x2743b771659fd9ce13970d7367e7e84af6a31049",
+          "role": "V3 (legacy) NonfungiblePositionManager",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x18d33de5eefb2f91b09385f35f6a1317659cc1f9",
+          "role": "LaunchPad (V1)",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        },
+        {
+          "address": "0x27414ac278111c7f02aec2b82afdd8575e53964f",
+          "role": "Pool seeder (V3Migrator, legacy)",
+          "sourceUrl": "https://docs.synthra.org/docs/contract-addresses"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-10"
+    },
+    {
+      "id": "unitflow",
+      "name": "UnitFlow",
+      "category": "dex",
+      "website": "https://www.unitflow.finance/",
+      "docsUrl": "https://docs.unitflow.finance/docs/dev/contracts",
+      "coverageNote": "UnitFlow's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "addresses": [
+        {
+          "address": "0x5bfbceb73d39f722b1cb83fd2f11736b28c1be6d",
+          "role": "UnitFlowV3Factory",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        },
+        {
+          "address": "0x6fd8351b9596c1f0b2f2479bfa6a171cb3d0f410",
+          "role": "UnitFlowV3Router",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        },
+        {
+          "address": "0x300f5f2861ef0d9d3c6b812797c0a4c8b15c86a8",
+          "role": "UnitFlowV3PositionManager",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        },
+        {
+          "address": "0x36e9b24b9cf39c4c7069b75f01fa0419547f977a",
+          "role": "V3Migrator",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-10"
+    },
+    {
       "id": "pulserank",
       "name": "PulseRank",
       "category": "infrastructure",
