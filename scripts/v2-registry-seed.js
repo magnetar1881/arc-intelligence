@@ -4,6 +4,7 @@
 // Addresses are parsed from the pages, never typed by hand. Run manually; it is never run automatically.
 //   node scripts/v2-registry-seed.js            (writes the JSON file)
 //   node scripts/v2-registry-seed.js --check    (prints a summary, writes nothing)
+// It refuses to run (in both modes) when a generated protocol parses to zero addresses or the Peach adapter count does not match the page.
 
 const fs = require("fs");
 const path = require("path");
@@ -12,6 +13,8 @@ const ARC_DOC = "https://docs.arc.io/arc/references/contract-addresses.md";
 const PEACH_DOC = "https://docs.peach.ag/documentation/arc/aggregator/contract-address.md";
 const OUT = path.join(__dirname, "../src/v2/registry/official-arc.json");
 const { preserveUnverified } = require("./lib/registry-preserve");
+const { parsePeachMainnet, declaredAdapterCount } = require("./lib/peach-parse");
+const { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift } = require("./lib/registry-guard");
 const ADDR = /0x[0-9a-fA-F]{40}/;
 
 async function fetchText(url) {
@@ -35,18 +38,6 @@ function parseArcMainnet(md) {
     if (name && addr) rows.push({ section, name: name.trim(), address: addr.toLowerCase() });
   }
   // Non-tabbed table at the end of the page ("Common Ethereum contracts" mainnet is tabbed as well)
-  return rows;
-}
-
-// Peach publishes an HTML table under "Protocol Contracts" in the Arc Mainnet section.
-function parsePeachMainnet(md) {
-  const start = md.indexOf("### Arc Mainnet Configuration");
-  const block = start >= 0 ? md.slice(start) : "";
-  const proto = block.slice(block.indexOf("Protocol Contracts"), block.indexOf("Protocol Dependencies") > 0 ? block.indexOf("Protocol Dependencies") : undefined);
-  const rows = [];
-  for (const m of proto.matchAll(/<tr><td>([^<]+)<\/td><td><code>(0x[0-9a-fA-F]{40})<\/code><\/td><td>(.*?)<\/td><\/tr>/g)) {
-    rows.push({ name: m[1].trim(), address: m[2].toLowerCase(), purpose: m[3].replace(/<[^>]+>/g, "").trim() });
-  }
   return rows;
 }
 
@@ -74,8 +65,11 @@ async function main() {
       addresses: [A(find("usyc", "Teller"), "Teller"), A(find("usyc", "Entitlements"), "Entitlements")] },
     { id: "peach-aggregator", name: "Peach Arc Aggregator", category: "dex-aggregator", website: "https://docs.peach.ag", docsUrl: PEACH_DOC,
       coverageNote: "Execution router proxy, settlement module and adapters from Peach's own documentation. Liquidity pools are not registered, so this is transfer activity and not DEX liquidity.",
-      addresses: peach.filter((r) => /proxy|settlement|adapter/i.test(r.name) && !/implementation/i.test(r.name)).map((r) => A(r.address, r.name, PEACH_DOC)) },
+      addresses: peach.filter((r) => r.section === "v1" && /proxy|settlement|adapter/i.test(r.name) && !/implementation/i.test(r.name)).map((r) => A(r.address, r.name, PEACH_DOC)) },
   ];
+
+  assertGeneratedNotEmpty(protocols); // a layout change must never turn into an empty entry
+  assertAdapterCountMatches(peach.filter((r) => r.section === "adapter").length, declaredAdapterCount(peachMd));
 
   const labels = [
     ["USDC (ERC-20 interface)", find("usdc", "USDC"), "token"], ["EURC", find("eurc", "EURC"), "token"], ["USYC token", find("usyc", "USYC"), "token"],
@@ -89,6 +83,7 @@ async function main() {
   const existing = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null;
   const merged = preserveUnverified(doc.protocols, existing);
   doc.protocols = merged.protocols;
+  for (const line of describeDrift(protocols, existing)) console.log(line);
   if (merged.preserved.length) console.log(`preserved entries not produced from the official pages: ${merged.preserved.join(", ")}`);
   require("../src/v2/registry").validateRegistry(doc); // fail before writing if the merged document is invalid
   const count = doc.protocols.reduce((n, p) => n + p.addresses.length, 0);

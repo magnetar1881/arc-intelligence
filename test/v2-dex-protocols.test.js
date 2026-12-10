@@ -12,6 +12,8 @@ const { preserveUnverified } = require("../scripts/lib/registry-preserve");
 const { bootApi } = require("./helpers/api-harness");
 const { makePage, settle } = require("./helpers/fake-dom");
 const { addr, U18, U6, rawLog, canonicalOf, tmpDir } = require("./helpers/v2-fixtures");
+const { Sentinel } = require("../src/v2/security/sentinel");
+const { loadConfig } = require("../src/v2/config");
 
 const NOW = Math.floor(Date.now() / 1000);
 const UDOC = "https://docs.uniswap.org/contracts/v4/deployments", KDOC = "https://docs.kyberswap.com/developer-guide/aggregator-api/contracts";
@@ -21,7 +23,7 @@ const EXPECTED = {
     "PoolManager (v4)": "0x8366a39CC670B4001A1121B8F6A443A643e40951", "PositionManager (v4)": "0x6049c9a0e26405C0985f9E3685C87d0aE917f82B",
     "Universal Router (v4)": "0x4fcA4a51Ab4F23A7447b3284fBd7D73289A89Fb1", "Universal Router 2.1.2 (v4)": "0x8702463e73f74d0b6765aBceb314Ef07aCb92650" } },
   kyberswap: { category: "dex-aggregator", website: "https://kyberswap.com/", doc: KDOC, addresses: {
-    "MetaAggregationRouterV2": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5", "KSAggregationRouterV3 (legacy router)": "0x6868d319c8c9a78f7d39dc3602c5c917315132d7",
+    "MetaAggregationRouterV2": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5", "KSAggregationRouterV3": "0x6868d319c8c9a78f7d39dc3602c5c917315132d7",
     "AggregationExecutorProxy": "0x8F10B468b06c6FD214B65F87778827F7D113f996" } },
   lifi: { category: "dex-aggregator", website: "https://li.fi/", doc: LDOC, addresses: {
     "LiFiDiamond": "0xA4072583658Fae592A3506A42431cb6316a8d40b", "ERC20Proxy": "0x0E76008a3C431BC818faF6b76a809bc285896D46", "Executor": "0x7cfA0f3A811AEb3aC454F344aacaBA16aaFe828c",
@@ -33,7 +35,8 @@ const EXPECTED = {
     "V3 (legacy) NonfungiblePositionManager": "0x2743b771659fD9CE13970d7367e7e84AF6a31049", "LaunchPad (V1)": "0x18D33De5eefB2F91B09385f35f6a1317659cc1F9", "Pool seeder (V3Migrator, legacy)": "0x27414AC278111c7f02aec2b82aFdD8575e53964f" } },
   unitflow: { category: "dex", website: "https://www.unitflow.finance/", doc: FDOC, addresses: {
     "UnitFlowV3Factory": "0x5bfBCeb73d39F722B1cB83fD2F11736b28c1Be6d", "UnitFlowV3Router": "0x6fD8351b9596C1F0b2f2479BfA6A171cb3d0f410",
-    "UnitFlowV3PositionManager": "0x300F5f2861eF0d9D3c6B812797C0A4c8b15C86a8", "V3Migrator": "0x36E9b24b9CF39c4C7069B75f01FA0419547F977a" } },
+    "UnitFlowV3PositionManager": "0x300F5f2861eF0d9D3c6B812797C0A4c8b15C86a8", "V3Migrator": "0x36E9b24b9CF39c4C7069B75f01FA0419547F977a",
+    "V2.5 Factory": "0xFc1EC6761e246D5cb0c4C22669f8635098B22ba1", "V2.5 Liquidity Router": "0x0749AF0ec89347a1ea78e944c2Fb887C6CAbacCc", "V2.5 Swap Router": "0x6A7b2195d62F4ad9ac88bBEB8656c02E99fEd990" } },
 };
 const NOT_REGISTERED = { // documented by the same sources, but read-only helpers, wallets, unconfirmed v2/v3 or already-labelled contracts
   "Uniswap Quoter": "0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94", "Uniswap StateView": "0xF3334192D15450CdD385c8B70e03f9A6bD9E673b", "Uniswap ReservesLens": "0x0000001b173C3bbF3984D417d8614E3eed34865B",
@@ -41,6 +44,7 @@ const NOT_REGISTERED = { // documented by the same sources, but read-only helper
   "Uniswap v3 Factory (not in Uniswap's own Arc docs)": "0xf0db7b58379503491d857dB50AC9ece64c653918", "KyberSwap InputScalingHelperV2": "0x2f577A41BeC1BE1152AeEA12e73b7391d15f655D",
   "Synthra QuoterV2 (V3.1)": "0x849557f9b979013Fd31C0C61e3d1edAa7Ea59a8B", "Synthra TickLens (V3.1)": "0xD485C22cF20063532A0234d57F92a341C0a0e5e0", "Synthra Multicall2": "0x2619d7c51B74b271a657e7174f9283DC95852a46",
   "Synthra protocol fee recipient": "0x1CAB229e4D75E4DE0EC890bef0295a32BAaa1328", "UnitFlow Quoter": "0x5AF6E89F0960Ff375AF84d9911D8153ef6240E34", "UnitFlow TickLens": "0x20Df732207340234E490a1e686A3A8055AF59b4e",
+  "UnitFlow CYFT private sale": "0x0906E1229AaBD5C1060402584E10994cc948B3A6", "UnitFlow CYFT public sale": "0x2271eAcE30aBe9C9F5a44405e244d92a0284B193", "UnitFlow Genesis Pass NFT": "0x423E09EaDdab2e2D6088435EB5988F340253B69A", "UnitFlow Normal Unit Factory V2.5 (token factory)": "0x777A744E822638308A97277FA3d903847635BCC9",
 };
 const origin = (h) => h.base.replace("/api/v2", "");
 
@@ -116,7 +120,7 @@ test("Protocols page lists the new verified protocols with their documentation l
   try {
     await R.syncRegistry(h.store, R.loadSeed());
     const p = makePage("protocols.html", { origin: origin(h) }); await settle(400); const t = p.texts();
-    for (const [id, name, n] of [["uniswap", "Uniswap", 4], ["kyberswap", "KyberSwap", 3], ["lifi", "LI.FI", 5], ["synthra", "Synthra", 12], ["unitflow", "UnitFlow", 4]]) {
+    for (const [id, name, n] of [["uniswap", "Uniswap", 4], ["kyberswap", "KyberSwap", 3], ["lifi", "LI.FI", 5], ["synthra", "Synthra", 12], ["unitflow", "UnitFlow", 7]]) {
       assert.ok(t.includes(name), name); assert.ok(t.includes(`${n} registered addresses · verified 2026-12-10`), `${name}: ${n} registered addresses`);
       assert.ok(p.all((x) => x.tagName === "A" && x.attrs.href === EXPECTED[id].doc).length >= 1, `${name}: documentation link`);
     }
@@ -128,4 +132,19 @@ test("a registry regeneration keeps every project-sourced entry but still drops 
   const ids = ["achswap", "uniswap", "kyberswap", "lifi", "synthra", "unitflow"];
   const existing = { protocols: [...ids.map((id) => ({ id, verificationStatus: "verified" })), { id: "pulserank", verificationStatus: "unverified" }, { id: "gone", verificationStatus: "verified" }] };
   assert.deepEqual(preserveUnverified([{ id: "circle-cctp", verificationStatus: "verified" }], existing).protocols.map((p) => p.id), ["circle-cctp", ...ids, "pulserank"]);
+});
+
+test("LI.FI stays dex-aggregator, its note explains the bridge role, and Sentinel's bridge boundary is unchanged", async () => {
+  const reg = R.loadSeed(); const lifi = reg.protocols.find((p) => p.id === "lifi");
+  assert.equal(lifi.category, "dex-aggregator");
+  assert.ok(lifi.coverageNote.length <= 400 && /cross-chain aggregator/.test(lifi.coverageNote) && /bridge modules/.test(lifi.coverageNote) && /not as a bridge boundary/.test(lifi.coverageNote));
+  const t = tmpDir(); const store = await Store.open(path.join(t.dir, "v2.db"));
+  try {
+    await R.syncRegistry(store, reg);
+    const sentinel = new Sentinel({ store, cfg: loadConfig({}), log: { log() {}, error() {} } }); await sentinel.refresh();
+    const bridgeAddresses = reg.protocols.filter((p) => p.category === "bridge" && p.verificationStatus === "verified").flatMap((p) => p.addresses.map((a) => a.address));
+    assert.deepEqual([...sentinel.boundary.keys()].sort(), bridgeAddresses.sort(), "the boundary map holds exactly the verified bridge-category addresses (Circle CCTP and Gateway)");
+    for (const a of lifi.addresses) assert.equal(sentinel.boundaryOf(a.address), null, `LI.FI ${a.role} is not a Sentinel boundary`);
+    assert.equal(sentinel.boundary.size, 8);
+  } finally { await store.close(); t.cleanup(); }
 });

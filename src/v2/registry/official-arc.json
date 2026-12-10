@@ -261,7 +261,7 @@
         },
         {
           "address": "0x6868d319c8c9a78f7d39dc3602c5c917315132d7",
-          "role": "KSAggregationRouterV3 (legacy router)",
+          "role": "KSAggregationRouterV3",
           "sourceUrl": "https://docs.kyberswap.com/developer-guide/aggregator-api/contracts"
         },
         {
@@ -279,7 +279,7 @@
       "category": "dex-aggregator",
       "website": "https://li.fi/",
       "docsUrl": "https://github.com/lifinance/contracts/blob/main/deployments/arc.json",
-      "coverageNote": "LI.FI's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "coverageNote": "LI.FI's Arc contracts from its official deployments file. LI.FI is a cross-chain aggregator: its Arc diamond has bridge modules (e.g. Across, Polymer CCTP, Relay) and a generic swap module, so transfers here may be bridging, swapping or fees. Listed as dex-aggregator, not as a bridge boundary. Only indexed USDC/EURC transfers are shown, not swap volume, TVL, liquidity or revenue.",
       "addresses": [
         {
           "address": "0xa4072583658fae592a3506a42431cb6316a8d40b",
@@ -388,7 +388,7 @@
       "category": "dex",
       "website": "https://www.unitflow.finance/",
       "docsUrl": "https://docs.unitflow.finance/docs/dev/contracts",
-      "coverageNote": "UnitFlow's contracts as listed in its own documentation for Arc. Pools, read-only helpers (quoters, lenses, multicall), Permit2 and fee wallets are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "coverageNote": "UnitFlow's V3 and V2.5 swap, liquidity and factory contracts as listed in its own documentation for Arc. Token factories, sale contracts, the Genesis Pass NFT, pools and read-only helpers (quoter, tick lens, multicall) are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
       "addresses": [
         {
           "address": "0x5bfbceb73d39f722b1cb83fd2f11736b28c1be6d",
@@ -408,6 +408,21 @@
         {
           "address": "0x36e9b24b9cf39c4c7069b75f01fa0419547f977a",
           "role": "V3Migrator",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        },
+        {
+          "address": "0xfc1ec6761e246d5cb0c4c22669f8635098b22ba1",
+          "role": "V2.5 Factory",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        },
+        {
+          "address": "0x0749af0ec89347a1ea78e944c2fb887c6cabaccc",
+          "role": "V2.5 Liquidity Router",
+          "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
+        },
+        {
+          "address": "0x6a7b2195d62f4ad9ac88bbeb8656c02e99fed990",
+          "role": "V2.5 Swap Router",
           "sourceUrl": "https://docs.unitflow.finance/docs/dev/contracts"
         }
       ],

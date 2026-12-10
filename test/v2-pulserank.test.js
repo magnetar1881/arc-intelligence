@@ -55,7 +55,7 @@ test("the verified protocols and the labels are untouched, and nothing but Pulse
   const reg = R.loadSeed();
   assert.deepEqual(reg.protocols.filter((p) => p.verificationStatus === "verified").map((p) => p.id), VERIFIED_IDS);
   assert.deepEqual(reg.protocols.filter((p) => p.verificationStatus !== "verified").map((p) => p.id), ["pulserank"]);
-  assert.equal(reg.protocols.filter((p) => p.verificationStatus === "verified").reduce((n, p) => n + p.addresses.length, 0), 54); // 17 from Arc and Peach documentation + 9 AchSwap + 28 from the Uniswap, KyberSwap, LI.FI, Synthra and UnitFlow sources
+  assert.equal(reg.protocols.filter((p) => p.verificationStatus === "verified").reduce((n, p) => n + p.addresses.length, 0), 57); // 17 from Arc and Peach documentation + 9 AchSwap + 31 from the Uniswap, KyberSwap, LI.FI, Synthra and UnitFlow sources
   assert.equal(reg.labels.length, 10); assert.ok(reg.labels.every((l) => l.verificationStatus === "verified"));
 });
 
