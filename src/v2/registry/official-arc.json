@@ -158,6 +158,63 @@
       "verifiedAt": "2026-11-30"
     },
     {
+      "id": "achswap",
+      "name": "AchSwap",
+      "category": "dex-aggregator",
+      "website": "https://trade.achswap.app/",
+      "docsUrl": "https://docs.achswap.app/technical/contract-addresses/",
+      "coverageNote": "AchSwap's own contracts as listed in its contract-address documentation: route executors, V2/V3 routers and factories, position manager and treasury Safe. Liquidity pools, execution adapters and third-party targets (LI.FI, KyberSwap, Uniswap) are not registered, so this shows only indexed USDC/EURC transfers of these addresses, not swap volume, TVL, liquidity or revenue.",
+      "addresses": [
+        {
+          "address": "0xf69036de0e32566cff7c79c29229d441cde3e48e",
+          "role": "AchRouteExecutorV2 (swap route executor)",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0x5d5b486d032da0b9d02651375cee1107d40bef0b",
+          "role": "AchSponsoredExecutorV3 (gasless swap executor)",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0xb0c2b0acb9c13079ddd871edaf43aabf6e88c530",
+          "role": "V2 Factory",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0x52fe40c00530db2e43d01652f903870571a14afd",
+          "role": "V2 Router",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0xae54bf4c8078baaaf7e17f8e01659ea470a989fc",
+          "role": "V3 Factory",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0xea0129203fbb99ebeea3f78b2d05b924f17fb556",
+          "role": "V3 SwapRouter (legacy interface)",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0x96366824d9240209cd236f5396054255ad1f5aa2",
+          "role": "V3 NonfungiblePositionManager (liquidity positions)",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0x0dbd33291b0bc85e75465d0d7f261b4cf758bcf0",
+          "role": "Treasury Safe (swap fee recipient)",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        },
+        {
+          "address": "0x1b844738455b8060d12839331b35893526e9d314",
+          "role": "AchRouteExecutor (retired 20 Oct 2026)",
+          "sourceUrl": "https://docs.achswap.app/technical/contract-addresses/"
+        }
+      ],
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-12-10"
+    },
+    {
       "id": "pulserank",
       "name": "PulseRank",
       "category": "infrastructure",

@@ -89,7 +89,7 @@ async function main() {
   const existing = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null;
   const merged = preserveUnverified(doc.protocols, existing);
   doc.protocols = merged.protocols;
-  if (merged.preserved.length) console.log(`preserved unverified entries: ${merged.preserved.join(", ")}`);
+  if (merged.preserved.length) console.log(`preserved entries not produced from the official pages: ${merged.preserved.join(", ")}`);
   require("../src/v2/registry").validateRegistry(doc); // fail before writing if the merged document is invalid
   const count = doc.protocols.reduce((n, p) => n + p.addresses.length, 0);
   console.log(`protocols: ${doc.protocols.length}, protocol addresses: ${count}, labels: ${doc.labels.length}`);
