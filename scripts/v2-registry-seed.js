@@ -5,6 +5,7 @@
 //   node scripts/v2-registry-seed.js            (writes the JSON file)
 //   node scripts/v2-registry-seed.js --check    (prints a summary, writes nothing)
 // It refuses to run (in both modes) when a generated protocol parses to zero addresses or the Peach adapter count does not match the page.
+// A write is also refused when a generated protocol would end up with fewer addresses than the file holds (--check reports it); accept it per protocol with --allow-shrink=<id>.
 
 const fs = require("fs");
 const path = require("path");
@@ -14,7 +15,7 @@ const PEACH_DOC = "https://docs.peach.ag/documentation/arc/aggregator/contract-a
 const OUT = path.join(__dirname, "../src/v2/registry/official-arc.json");
 const { preserveUnverified } = require("./lib/registry-preserve");
 const { parsePeachMainnet, declaredAdapterCount } = require("./lib/peach-parse");
-const { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift } = require("./lib/registry-guard");
+const { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift, findShrink, shrinkMessage } = require("./lib/registry-guard");
 const ADDR = /0x[0-9a-fA-F]{40}/;
 
 async function fetchText(url) {
@@ -84,6 +85,11 @@ async function main() {
   const merged = preserveUnverified(doc.protocols, existing);
   doc.protocols = merged.protocols;
   for (const line of describeDrift(protocols, existing)) console.log(line);
+  // never replace a generated protocol by a smaller set unless the operator says so for that protocol
+  const allow = ((process.argv.find((a) => a.startsWith("--allow-shrink=")) || "").split("=")[1] || "").split(",").filter(Boolean);
+  const shrinks = findShrink(protocols, existing, allow);
+  if (shrinks.length && !check) throw new Error(shrinkMessage(shrinks));
+  if (shrinks.length) console.log(`WRITE WOULD BE REFUSED: ${shrinkMessage(shrinks)}`);
   if (merged.preserved.length) console.log(`preserved entries not produced from the official pages: ${merged.preserved.join(", ")}`);
   require("../src/v2/registry").validateRegistry(doc); // fail before writing if the merged document is invalid
   const count = doc.protocols.reduce((n, p) => n + p.addresses.length, 0);

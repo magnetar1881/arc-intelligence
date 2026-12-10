@@ -29,4 +29,17 @@ function describeDrift(generated, existing) {
   return lines;
 }
 
-module.exports = { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift };
+// A generated protocol must not end up with FEWER addresses than the registry file already holds. The page may have dropped rows or restructured
+// (as Peach did), and that is a decision for a person, not something a regeneration may apply silently. Returns [{ id, was, now }].
+// allowIds are protocols whose shrink the operator explicitly accepted (--allow-shrink=<id>).
+function findShrink(generated, existing, allowIds = []) {
+  const old = new Map(((existing && existing.protocols) || []).map((p) => [p.id, p.addresses.length]));
+  return generated.filter((p) => old.has(p.id) && p.addresses.length < old.get(p.id) && !allowIds.includes(p.id)).map((p) => ({ id: p.id, was: old.get(p.id), now: p.addresses.length }));
+}
+
+function shrinkMessage(shrinks) {
+  return `refusing to write: ${shrinks.map((x) => `${x.id} would go from ${x.was} to ${x.now} registered addresses`).join("; ")}. The registry file was not modified. `
+    + `If the smaller set is intended, accept it explicitly with --allow-shrink=${shrinks.map((x) => x.id).join(",")}.`;
+}
+
+module.exports = { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift, findShrink, shrinkMessage };

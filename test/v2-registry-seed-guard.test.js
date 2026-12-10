@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const { parsePeachMainnet, declaredAdapterCount } = require("../scripts/lib/peach-parse");
-const { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift } = require("../scripts/lib/registry-guard");
+const { assertGeneratedNotEmpty, assertAdapterCountMatches, describeDrift, findShrink, shrinkMessage } = require("../scripts/lib/registry-guard");
 
 const ROOT = path.join(__dirname, "..");
 const FIX = path.join(__dirname, "fixtures");
@@ -94,5 +94,51 @@ test("script: a parser that drops an adapter row is refused even though other ro
   try {
     const r = run(dir, dropped, []);
     assert.equal(r.status, 1); assert.match(r.stderr, /parsed 20 Peach adapters but the page declares 21/); assert.equal(sha(reg), before);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- never replace a generated protocol by a smaller set, unless the operator accepts it for that protocol
+test("findShrink flags only protocols that would hold fewer addresses than the file, and honours an explicit per-protocol allowance", () => {
+  const file = { protocols: [{ id: "peach-aggregator", addresses: new Array(6).fill({}) }, { id: "usyc", addresses: [{}, {}] }] };
+  const gen = (peach, usyc, extra = []) => [{ id: "peach-aggregator", addresses: new Array(peach).fill({}) }, { id: "usyc", addresses: new Array(usyc).fill({}) }, ...extra];
+  assert.deepEqual(findShrink(gen(2, 2), file), [{ id: "peach-aggregator", was: 6, now: 2 }]);
+  assert.deepEqual(findShrink(gen(6, 2), file), [], "equal is fine"); assert.deepEqual(findShrink(gen(9, 3), file), [], "growth is fine");
+  assert.deepEqual(findShrink(gen(6, 2, [{ id: "brand-new", addresses: [{}] }]), file), [], "a protocol the file does not have cannot shrink");
+  assert.deepEqual(findShrink(gen(2, 2), file, ["peach-aggregator"]), [], "allowed for that protocol");
+  assert.deepEqual(findShrink(gen(2, 1), file, ["peach-aggregator"]), [{ id: "usyc", was: 2, now: 1 }], "the allowance does not cover other protocols");
+  assert.match(shrinkMessage([{ id: "peach-aggregator", was: 6, now: 2 }]), /peach-aggregator would go from 6 to 2 registered addresses.*not modified.*--allow-shrink=peach-aggregator/s);
+});
+
+test("script: when the parser finds only 2 Peach addresses, a write is refused and Peach keeps its 6 registered addresses", () => {
+  const dir = sandbox(); const reg = path.join(dir, "src/v2/registry/official-arc.json"); const before = sha(reg);
+  const committed = JSON.parse(fs.readFileSync(reg, "utf8")).protocols.find((p) => p.id === "peach-aggregator").addresses;
+  assert.equal(committed.length, 6, "precondition: Peach has 6 registered addresses");
+  try {
+    const check = run(dir, path.join(FIX, "peach-contract-address-2026-12-10.md"), ["--check"]);
+    assert.equal(check.status, 0, check.stderr);
+    assert.match(check.stdout, /peach-aggregator: ArcExecutionRouter Proxy, Initial ArcSettlementModule/, "the parser finds exactly 2 Peach addresses");
+    assert.match(check.stdout, /WRITE WOULD BE REFUSED: refusing to write: peach-aggregator would go from 6 to 2/);
+    const write = run(dir, path.join(FIX, "peach-contract-address-2026-12-10.md"), []);
+    assert.equal(write.status, 1); assert.match(write.stderr, /peach-aggregator would go from 6 to 2 registered addresses/); assert.match(write.stderr, /--allow-shrink=peach-aggregator/);
+    assert.equal(sha(reg), before, "the registry file is byte-identical after the refused write");
+    assert.deepEqual(JSON.parse(fs.readFileSync(reg, "utf8")).protocols.find((p) => p.id === "peach-aggregator").addresses, committed, "all 6 Peach addresses, roles and sources are unchanged");
+    assert.equal(run(dir, path.join(FIX, "peach-contract-address-2026-12-10.md"), ["--allow-shrink=usyc"]).status, 1, "allowing another protocol does not unlock Peach");
+    assert.equal(sha(reg), before);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("script: --allow-shrink=<id> is the only way to accept the smaller set, and it applies to that protocol alone (throw-away copy)", () => {
+  const dir = sandbox(); const reg = path.join(dir, "src/v2/registry/official-arc.json");
+  const read = () => JSON.parse(fs.readFileSync(reg, "utf8")).protocols; const was = read();
+  try {
+    const r = run(dir, path.join(FIX, "peach-contract-address-2026-12-10.md"), ["--allow-shrink=peach-aggregator"]);
+    assert.equal(r.status, 0, r.stderr);
+    const now = read();
+    assert.equal(now.find((p) => p.id === "peach-aggregator").addresses.length, 2, "only in this temp copy, and only because it was accepted explicitly");
+    for (const p of was.filter((x) => x.id !== "peach-aggregator")) {
+      const after = now.find((x) => x.id === p.id);
+      assert.deepEqual(after.addresses, p.addresses, `${p.id}: addresses, roles and sources are unchanged`);
+      assert.deepEqual(Object.keys(p).filter((k) => JSON.stringify(p[k]) !== JSON.stringify(after[k])).filter((k) => k !== "verifiedAt"), [], `${p.id}: nothing but the verification date may differ`);
+    }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
