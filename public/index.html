@@ -57,6 +57,7 @@ header{
 .logo-dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));box-shadow:0 0 10px var(--blue);animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 10px var(--blue)}50%{opacity:.4;box-shadow:0 0 3px var(--blue)}}
 .h-right{display:flex;align-items:center;gap:10px}
+@media(min-width:769px) and (max-width:1400px){.h-right{flex-wrap:wrap;justify-content:flex-end;row-gap:4px}.h-right a{white-space:nowrap}}
 .badge-live{font-size:10px;font-family:var(--mono);color:var(--green);border:1px solid rgba(16,185,129,.25);padding:3px 8px;border-radius:4px;background:rgba(16,185,129,.07);letter-spacing:.6px}
 .btn-ask{font-size:12px;font-weight:600;font-family:var(--sans);background:linear-gradient(135deg,var(--blue2),var(--purple));color:white;border:none;padding:6px 16px;border-radius:8px;cursor:pointer;transition:opacity .2s,transform .1s}
 .btn-ask:hover{opacity:.9;transform:translateY(-1px)}
@@ -283,6 +284,7 @@ body{overflow-x:hidden}
     <a class="nav-more-hide" href="/anomalies" style="font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;padding:6px 10px;border-radius:6px">Anomalies</a>
     <a class="nav-more-hide" href="/portfolio" style="font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;padding:6px 10px;border-radius:6px">Portfolio</a>
     <a class="nav-more-hide" href="/dex" style="font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;padding:6px 10px;border-radius:6px">DEX</a>
+    <a class="nav-more-hide" href="/ecosystem" style="font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;padding:6px 10px;border-radius:6px">Real-World Adoption</a>
     <!-- mobile-only More dropdown -->
     <details class="nav-more" style="display:none;position:relative">
       <summary>More ▾</summary>
@@ -292,6 +294,7 @@ body{overflow-x:hidden}
         <a href="/anomalies">Anomalies</a>
         <a href="/portfolio">Portfolio</a>
         <a href="/dex">DEX</a>
+        <a href="/ecosystem">Real-World Adoption</a>
       </div>
     </details>
     <button id="wallet-btn" style="font-size:12px;font-weight:600;font-family:var(--sans);background:transparent;color:var(--blue3);border:1px solid rgba(59,130,246,.3);padding:6px 14px;border-radius:8px;cursor:pointer;transition:all .2s;" onclick="connectWallet()">Connect Wallet</button>
@@ -308,7 +311,7 @@ body{overflow-x:hidden}
 @media(max-width:700px){.l-intel{padding:6px 12px}#v2-strip{margin:0 12px}}
 </style>
 <nav class="l-intel" aria-label="Intelligence">
-  <a href="/" aria-current="page">Overview</a><a href="/whale-radar">Whale Radar</a><a href="/capital-flows">Capital Flows</a><a href="/wallet-intelligence">Wallet Intelligence</a><a href="/protocols">Protocols</a><a href="/sentinel">Sentinel</a><a href="/watch">Watch</a><a href="/developers">Developer API</a><a href="/methodology">Methodology</a>
+  <a href="/" aria-current="page">Overview</a><a href="/whale-radar">Whale Radar</a><a href="/capital-flows">Capital Flows</a><a href="/wallet-intelligence">Wallet Intelligence</a><a href="/protocols">Protocols</a><a href="/ecosystem">Real-World Adoption</a><a href="/sentinel">Sentinel</a><a href="/watch">Watch</a><a href="/developers">Developer API</a><a href="/methodology">Methodology</a>
 </nav>
 <div id="v2-strip" aria-live="polite">Checking data coverage…</div>
 
