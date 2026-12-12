@@ -100,9 +100,14 @@
     var detail = el("div", { class: "rw-detail" }), listBox = el("details", { class: "rw-edge-list" });
     function related(id) { return m.edges.filter(function (e) { return e.from === id || e.to === id; }); }
     function nodeLabel(id) { var n = m.nodes.filter(function (x) { return x.id === id; })[0]; return n ? n.label : id; }
+    function cardStatus(e) { // the same relationship on the project card, so the two views can be compared
+      var c = e.card, p = c && data.projects.filter(function (x) { return x.id === c.project; })[0], r = p && p.arcRelationships.filter(function (x) { return x.id === c.relationship; })[0];
+      return r ? "On " + p.name + "'s card: " + data.statusKinds[r.status].label + " (" + r.label + "). On the map: " + data.edgeKinds[e.status].label + "." : null;
+    }
     function edgeItem(e) {
       return el("li", {}, [tag(e.status === "verified_live" ? "confirmed" : e.status === "announced" ? "announced" : "conceptual", data.edgeKinds[e.status].label, data.edgeKinds[e.status].help),
-        el("strong", { text: " " + nodeLabel(e.from) + " → " + nodeLabel(e.to) + ": " + e.label }), e.note ? el("div", { class: "rw-caveat", text: e.note }) : null, sourceLinks(data, e.sourceIds)]);
+        el("strong", { text: " " + nodeLabel(e.from) + " → " + nodeLabel(e.to) + ": " + e.label }), e.note ? el("div", { class: "rw-caveat", text: e.note }) : null,
+        cardStatus(e) ? el("div", { class: "rw-caveat rw-cardstatus", text: cardStatus(e) }) : null, sourceLinks(data, e.sourceIds)]);
     }
     function refresh() {
       Object.keys(nodeEls).forEach(function (id) {
@@ -126,11 +131,14 @@
       try {
         while (svg.firstChild) svg.removeChild(svg.firstChild);
         var bb = box.getBoundingClientRect(); svg.setAttribute("viewBox", "0 0 " + bb.width + " " + bb.height);
-        m.edges.filter(function (e) { return shown[e.status] && nodeEls[e.from] && nodeEls[e.to]; }).forEach(function (e) {
+        var drawn = m.edges.filter(function (e) { return shown[e.status] && nodeEls[e.from] && nodeEls[e.to]; }), seen = {}, total = {};
+        drawn.forEach(function (e) { var k = [e.from, e.to].sort().join("|"); total[k] = (total[k] || 0) + 1; });
+        drawn.forEach(function (e) {
+          var key = [e.from, e.to].sort().join("|"), nth = seen[key] || 0; seen[key] = nth + 1; var off = (nth - (total[key] - 1) / 2) * 26;
           var a = nodeEls[e.from].getBoundingClientRect(), b = nodeEls[e.to].getBoundingClientRect();
           var x1 = a.left + a.width / 2 - bb.left, y1 = a.top + a.height / 2 - bb.top, x2 = b.left + b.width / 2 - bb.left, y2 = b.top + b.height / 2 - bb.top;
-          var d = Math.abs(y1 - y2) < 12 ? "M" + x1 + " " + y1 + " Q" + (x1 + x2) / 2 + " " + (y1 - 38) + " " + x2 + " " + y2 : "M" + x1 + " " + y1 + " C" + x1 + " " + (y1 + y2) / 2 + " " + x2 + " " + (y1 + y2) / 2 + " " + x2 + " " + y2;
-          var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d);
+          var d = Math.abs(y1 - y2) < 12 ? "M" + x1 + " " + y1 + " Q" + (x1 + x2) / 2 + " " + (y1 - 38 - nth * 22) + " " + x2 + " " + y2 : "M" + x1 + " " + y1 + " C" + (x1 + off) + " " + (y1 + y2) / 2 + " " + (x2 + off) + " " + (y1 + y2) / 2 + " " + x2 + " " + y2;
+          var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); p.setAttribute("data-edge", e.id);
           p.setAttribute("class", "rw-path rw-path-" + e.status + (selected && (e.from === selected || e.to === selected) ? " on" : "")); svg.appendChild(p);
         });
       } catch (err) { /* decoration only: the lists below carry the same information */ }
@@ -149,14 +157,17 @@
   function table(head, rows) {
     return el("div", { class: "rw-scroll" }, [el("table", { class: "rw-table" }, [el("thead", {}, [el("tr", {}, head.map(function (h) { return el("th", { text: h }); }))]), el("tbody", {}, rows.map(function (r) { return el("tr", {}, r.map(function (c) { return el("td", {}, [typeof c === "string" ? document.createTextNode(c) : c]); })); }))])]);
   }
+  function covTag(r) { // one coverage label per asset: a gap in one asset must not be hidden by the other
+    var st = r ? r.status : "missing";
+    return tag(st === "complete" ? "confirmed" : st === "partial" ? "announced" : "not_stated", st === "missing" ? "no indexed data" : st, r && r.coverageReason ? "Reason: " + r.coverageReason : "");
+  }
   function dailyTable(rows) {
     var days = {}, order = [];
     rows.forEach(function (r) { if (!days[r.day]) { days[r.day] = {}; order.push(r.day); } days[r.day][r.asset] = r; });
     order.sort().reverse();
-    return table(["UTC day", "Coverage", "USDC transfers", "USDC amount", "EURC transfers", "EURC amount"], order.map(function (day) {
-      var u = days[day].USDC || { transfers: {}, status: "missing" }, e = days[day].EURC || { transfers: {}, status: "missing" };
-      var st = u.status === "complete" && e.status === "complete" ? "complete" : u.status === "missing" && e.status === "missing" ? "missing" : "partial";
-      return [day, tag(st === "complete" ? "confirmed" : st === "partial" ? "announced" : "not_stated", st === "missing" ? "no indexed data" : st), dash(u.transfers.count), dash(u.transfers.volume), dash(e.transfers.count), dash(e.transfers.volume)];
+    return table(["UTC day", "USDC coverage", "USDC transfers", "USDC amount", "EURC coverage", "EURC transfers", "EURC amount"], order.map(function (day) {
+      var u = days[day].USDC, e = days[day].EURC;
+      return [day, covTag(u), dash(u && u.transfers.count), dash(u && u.transfers.volume), covTag(e), dash(e && e.transfers.count), dash(e && e.transfers.volume)];
     }));
   }
   function protocolRow(d) {

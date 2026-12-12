@@ -39,7 +39,7 @@
   "statusKinds": {
     "confirmed": {
       "label": "Confirmed",
-      "help": "Stated as fact by an official source."
+      "help": "Stated as fact by an official source. This is not the same as verified onchain: only a Verified live line on the map means Lensora can see it in its indexed data."
     },
     "announced": {
       "label": "Announced",
@@ -105,16 +105,26 @@
       ],
       "arcRelationships": [
         {
-          "id": "founding-validator",
-          "label": "Founding validator",
+          "id": "cohort-naming",
+          "label": "Named in the founding validator cohort",
           "status": "confirmed",
-          "statement": "MoneyGram is named in Arc's founding validator cohort by Circle (5 Aug 2026) and on Arc's network page. Arc's 11 Dec 2026 blog says MoneyGram is helping operate and secure the network.",
-          "caveat": "Circle's 16 Sep 2026 release describes a phased rollout of the validator cohort. Lensora does not index validator sets and has not verified validator activity onchain.",
+          "statement": "Circle's 5 Aug 2026 release and Arc's network page name MoneyGram in Arc's founding validator cohort.",
+          "caveat": "This confirms the naming only. It does not show that MoneyGram runs a validator today; see the next item.",
           "sourceIds": [
             "circle-validators-release",
             "arc-network-page",
-            "arc-blog-moneygram",
             "arc-house-article"
+          ]
+        },
+        {
+          "id": "validator-operation",
+          "label": "Operating as a validator",
+          "status": "announced",
+          "statement": "Arc's 11 Dec 2026 blog says MoneyGram is also a founding validator on Arc, helping operate and secure the network. Circle's 16 Sep 2026 release describes a phased rollout of the validator cohort.",
+          "caveat": "Lensora does not index validator sets and has not verified validator operation onchain, so this is not a verified live integration.",
+          "sourceIds": [
+            "arc-blog-moneygram",
+            "arc-mainnet-launch-release"
           ]
         },
         {
@@ -313,13 +323,33 @@
         "from": "arc-validators",
         "to": "moneygram",
         "status": "announced",
-        "label": "MoneyGram is a founding validator",
-        "note": "Named by Circle and Arc.",
+        "label": "Named in the founding validator cohort",
+        "note": "Documented by Circle and Arc. It is Confirmed on MoneyGram's card because official sources name MoneyGram; on the map it is Officially announced because Lensora cannot verify it in indexed data.",
         "sourceIds": [
           "circle-validators-release",
           "arc-network-page",
           "arc-blog-moneygram"
-        ]
+        ],
+        "card": {
+          "project": "moneygram",
+          "relationship": "cohort-naming"
+        }
+      },
+      {
+        "id": "validators-moneygram-operation",
+        "from": "arc-validators",
+        "to": "moneygram",
+        "status": "announced",
+        "label": "Operating as a validator",
+        "note": "Stated in Arc's blog; Circle describes a phased rollout. Not verified onchain: Lensora does not index validator sets.",
+        "sourceIds": [
+          "arc-blog-moneygram",
+          "arc-mainnet-launch-release"
+        ],
+        "card": {
+          "project": "moneygram",
+          "relationship": "validator-operation"
+        }
       },
       {
         "id": "usdc-moneygram-wallet",
@@ -341,7 +371,11 @@
         "note": "No reviewed source says MoneyGram Wallet runs on Arc. Drawn only to mark the open question.",
         "sourceIds": [
           "moneygram-wallet-faq"
-        ]
+        ],
+        "card": {
+          "project": "moneygram",
+          "relationship": "wallet-network"
+        }
       },
       {
         "id": "wallet-cash",
@@ -421,7 +455,7 @@
     },
     "announced": {
       "label": "Officially announced",
-      "help": "Stated by an official source. Lensora has not verified it onchain."
+      "help": "Stated by an official source (the project card may call a documented fact Confirmed). Lensora has not verified it onchain."
     },
     "conceptual": {
       "label": "Conceptual flow",

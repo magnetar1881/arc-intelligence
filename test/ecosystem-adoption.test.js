@@ -46,7 +46,10 @@ test("data: schema, referential integrity and https-only sources", () => {
 
 test("data: nothing is claimed that no source supports (MoneyGram, Arc, Circle, adoption numbers)", () => {
   const mg = DATA.projects.find((p) => p.id === "moneygram"), rel = (id) => mg.arcRelationships.find((r) => r.id === id);
-  assert.equal(rel("founding-validator").status, "confirmed"); assert.ok(rel("founding-validator").sourceIds.includes("circle-validators-release"), "the validator claim cites Circle's release");
+  assert.equal(rel("cohort-naming").status, "confirmed"); assert.ok(rel("cohort-naming").sourceIds.includes("circle-validators-release"), "the naming claim cites Circle's release");
+  assert.match(rel("cohort-naming").caveat, /naming only/, "the confirmed claim is limited to the naming");
+  assert.equal(rel("validator-operation").status, "announced", "running a validator is not confirmed by Lensora"); assert.match(rel("validator-operation").caveat, /has not verified validator operation onchain/);
+  assert.ok(!mg.arcRelationships.some((r) => r.id === "founding-validator"), "no single claim that merges naming and operation");
   assert.equal(rel("stablecoin-settlement").status, "announced", "settlement is a plan, not a live flow");
   assert.equal(rel("wallet-network").status, "not_stated", "MoneyGram Wallet on Arc is not claimed"); assert.match(rel("wallet-network").statement, /does not name the network/);
   const walletArc = DATA.map.edges.find((e) => e.from === "moneygram-wallet" && e.to === "arc"); assert.equal(walletArc.status, "conceptual"); assert.match(walletArc.note, /No reviewed source/);
@@ -62,6 +65,19 @@ test("data: nothing is claimed that no source supports (MoneyGram, Arc, Circle, 
   assert.equal(mg.onchain.registryProtocolId, null); assert.equal(mg.onchain.state, "not_attributable");
   const reg = R.loadSeed(); for (const p of DATA.projects) if (p.onchain.registryProtocolId) assert.ok(reg.protocols.some((x) => x.id === p.onchain.registryProtocolId && x.verificationStatus === "verified"), "an attributable project must point at a verified registry entry");
   for (const id of DATA.onchain.protocolIds) assert.ok(reg.protocols.some((x) => x.id === id && x.verificationStatus === "verified"), `${id} is a verified registry protocol`);
+});
+
+test("data: a map relationship never claims more than the card relationship it is linked to, and naming and operation are separate lines", () => {
+  const allowed = { confirmed: ["announced"], announced: ["announced"], not_stated: ["conceptual"], unverified: ["conceptual"] }; let linked = 0;
+  for (const e of DATA.map.edges.filter((x) => x.card)) {
+    const p = DATA.projects.find((x) => x.id === e.card.project), r = p && p.arcRelationships.find((x) => x.id === e.card.relationship); assert.ok(r, `edge ${e.id} points at a real card relationship`);
+    assert.ok(allowed[r.status].includes(e.status), `edge ${e.id} is ${e.status} but its card relationship is ${r.status}`); linked++;
+  }
+  assert.ok(linked >= 3);
+  const v = DATA.map.edges.filter((e) => e.from === "arc-validators" && e.to === "moneygram");
+  assert.deepEqual(v.map((e) => e.card.relationship).sort(), ["cohort-naming", "validator-operation"], "naming and operation are two separate lines");
+  assert.ok(v.every((e) => e.status !== "verified_live"), "neither is drawn as a verified live link");
+  assert.match(v.find((e) => e.card.relationship === "cohort-naming").note, /Confirmed on MoneyGram's card.*Officially announced/s, "the note explains why the two views differ");
 });
 
 // ---------- the endpoint, in the real app (started from a temp copy: the repository's database is never touched)
@@ -87,7 +103,12 @@ test("endpoint: /api/ecosystem/adoption serves the file and /api/ecosystem keeps
 // ---------- the page, with the real V2 API behind it
 const json = (obj, status = 200) => ({ ok: status < 400, status, json: async () => obj });
 Node_.prototype.removeChild = function (c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; };
-Node_.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: 120, height: 24 }; };
+// a believable layout: each node sits at its row (layer) and column (position in the layer); the map container is the whole canvas
+Node_.prototype.getBoundingClientRect = function () {
+  const id = this.attrs && this.attrs["data-node"]; if (!id) return { left: 0, top: 0, width: 1000, height: 500 };
+  const n = DATA.map.nodes.find((x) => x.id === id), row = DATA.map.layers.findIndex((l) => l.id === n.layer), col = DATA.map.nodes.filter((x) => x.layer === n.layer).findIndex((x) => x.id === id);
+  return { left: col * 160, top: row * 70, width: 120, height: 24 };
+};
 
 async function openPage({ origin, adoption = DATA, svg = true }) {
   const fetchImpl = async (u, init) => {
@@ -123,8 +144,10 @@ test("page: the three connected sections render, with MoneyGram's relationship s
     const card = page.ids["rw-root"] && kindsOf(page, "rw-card")[0]; assert.ok(card, "the MoneyGram card");
     const rels = kindsOf(page, "rw-rel").map((n) => n.textContent);
     const find = (label) => rels.find((x) => x.includes(label));
-    assert.match(find("Founding validator"), /^Confirmed/); assert.match(find("Stablecoin settlement and payments"), /^Announced/); assert.match(find("MoneyGram Wallet on Arc"), /^Not stated/);
-    assert.match(find("MoneyGram Wallet on Arc"), /does not name the network/); assert.match(find("Founding validator"), /does not index validator sets/);
+    assert.match(find("Named in the founding validator cohort"), /^Confirmed/); assert.match(find("Named in the founding validator cohort"), /naming only/);
+    assert.match(find("Operating as a validator"), /^Announced/); assert.match(find("Operating as a validator"), /has not verified validator operation onchain/);
+    assert.match(find("Stablecoin settlement and payments"), /^Announced/); assert.match(find("MoneyGram Wallet on Arc"), /^Not stated/);
+    assert.match(find("MoneyGram Wallet on Arc"), /does not name the network/);
     assert.match(find("Onchain activity"), /Not yet attributable.*No verified MoneyGram wallet or contract address/s);
     assert.ok(!/Wallet on Arc.*Confirmed|runs on Arc/.test(find("MoneyGram Wallet on Arc").replace(/does not claim|none of the reviewed|not say|Not stated|says the wallet runs on Arc/gi, "")));
     const hrefs = page.all((n) => n.tagName === "A").map((a) => a.attrs.href).filter(Boolean);
@@ -167,15 +190,34 @@ test("page: the map separates verified live, officially announced and conceptual
   });
 });
 
+test("page: the map keeps 'named in the cohort' and 'operating as a validator' apart and shows each one's card status", async () => {
+  await withV2(async (h, origin) => {
+    const page = await openPage({ origin });
+    page.all((n) => n.tagName === "BUTTON" && n.attrs["data-node"] === "moneygram")[0].fire("click");
+    const detail = kindsOf(page, "rw-detail")[0].textContent;
+    assert.match(detail, /Founding validator cohort → MoneyGram: Named in the founding validator cohort/); assert.match(detail, /Founding validator cohort → MoneyGram: Operating as a validator/);
+    assert.match(detail, /On MoneyGram's card: Confirmed \(Named in the founding validator cohort\)\. On the map: Officially announced\./);
+    assert.match(detail, /On MoneyGram's card: Announced \(Operating as a validator\)\. On the map: Officially announced\./);
+    assert.match(detail, /Not verified onchain: Lensora does not index validator sets/);
+    // two lines between the same nodes are drawn apart, not on top of each other
+    const paths = page.all((n) => n.tagName === "PATH"), pathOf = (id) => paths.find((n) => n.attrs["data-edge"] === id).attrs.d;
+    assert.equal(new Set(paths.map((n) => n.attrs.d)).size, paths.length, "no two relationships share the same path");
+    assert.notEqual(pathOf("validators-moneygram"), pathOf("validators-moneygram-operation"), "the two lines between the same nodes are drawn apart");
+    // the wallet edge shows the card status "Not stated" next to the map's "Conceptual flow"
+    page.all((n) => n.tagName === "BUTTON" && n.attrs["data-node"] === "moneygram-wallet")[0].fire("click");
+    assert.match(kindsOf(page, "rw-detail")[0].textContent, /On MoneyGram's card: Not stated \(MoneyGram Wallet on Arc\)\. On the map: Conceptual flow\./);
+  });
+});
+
 test("page: onchain activity shows only indexed data with its limits, '—' for missing days, and no company attribution", async () => {
   await withV2(async (h, origin) => {
     const page = await openPage({ origin }); const t = page.texts();
     assert.match(t, /Indexer: /); assert.match(t, /It is not payment volume, TVL, liquidity, revenue or an adoption statistic/); assert.match(t, /Transfers are not attributed to any company without verified wallet or contract ownership/);
     assert.match(t, /Native and ERC-20 USDC are counted once; EURC is kept separate/);
     const tables = page.all((n) => n.tagName === "TABLE"); assert.equal(tables.length, 3, "daily transfers, verified protocols, company attribution");
-    const daily = tables[0].textContent; assert.match(daily, /UTC dayCoverageUSDC transfersUSDC amountEURC transfersEURC amount/);
-    assert.match(daily, /partial1250140/, "today: partial, 1 USDC transfer of 250, 1 EURC transfer of 40");
-    assert.match(daily, /no indexed data————/, "days without indexed data show dashes, never zeros");
+    const daily = tables[0].textContent; assert.match(daily, /UTC dayUSDC coverageUSDC transfersUSDC amountEURC coverageEURC transfersEURC amount/);
+    assert.match(daily, /partial1250partial140/, "today: USDC partial with 1 transfer of 250, EURC partial with 1 transfer of 40");
+    assert.match(daily, /no indexed data——no indexed data——/, "days without indexed data show dashes, never zeros");
     const proto = tables[1].textContent; assert.match(proto, /Circle CCTP/); assert.match(proto, /Verified/); assert.match(proto, /in 1 · 250 \/ out 0 · 0/, "USDC into the CCTP TokenMessenger");
     assert.match(t, /Windows marked partial may be missing indexed days/);
     const attrib = tables[2].textContent; assert.match(attrib, /MoneyGramNot yet attributable/); assert.ok(!/MoneyGram.*\b[1-9]\d* (transfers|USDC)/.test(attrib), "no numbers next to MoneyGram");
@@ -219,4 +261,20 @@ test("page: the existing project directory still renders next to the new section
     assert.match(page.html, /Projects are copied from arc\.io\/ecosystem/); assert.match(page.html, /does not mean Lensora has verified a project/); assert.ok(page.html.indexOf("Projects are copied") < page.html.indexOf('id="rw-root"'), "the disclaimer stays above everything");
     assert.ok(content.innerHTML.length > 1000);
   });
+});
+
+test("page: the daily table shows coverage per asset, so a gap in one asset is not hidden by the other", async () => {
+  const row = (day, asset, status, count, volume, reason) => ({ day, asset, status, complete: status === "complete", coverageReason: reason || null, transfers: { count, volume, volumeRaw: volume } });
+  const rows = [row("2026-12-09", "USDC", "complete", 10, "1000"), row("2026-12-09", "EURC", "partial", 2, "5", "pending_timestamps"),
+                row("2026-12-08", "USDC", "missing", null, null, "no_coverage"), row("2026-12-08", "EURC", "complete", 7, "70")];
+  const fetchImpl = async (u) => { const p = new URL(u).pathname; return p === "/api/ecosystem/adoption" ? json(DATA) : p === "/api/ecosystem" ? json(ECO) : p === "/api/v2/coverage" ? json({ data: { state: "healthy", reason: "indexing is current", completeFromCoverageStart: false } })
+    : p === "/api/v2/flows/daily" ? json({ data: rows }) : json({ error: { code: "feature_disabled" } }, 503); };
+  const page = makePage("ecosystem.html", { origin: "http://x", fetchImpl }); page.ctx.document.createElementNS = (ns, t) => new Node_(t); vm.runInContext(SCRIPT, page.ctx); await settle(500);
+  const daily = page.all((n) => n.tagName === "TABLE")[0], text = daily.textContent;
+  assert.match(text, /2026-12-09complete101,000partial25/, "same day: USDC complete, EURC partial");
+  assert.match(text, /2026-12-08no indexed data——complete770/, "same day: USDC has no data, EURC complete");
+  const tagsIn = (cls) => { const out = []; (function walk(n) { if (!n || n.isText) return; if ((n.className || "").includes(cls)) out.push(n); (n.children || []).forEach(walk); })(daily); return out; };
+  assert.equal(tagsIn("rw-confirmed").length, 2, "two complete cells"); assert.equal(tagsIn("rw-announced").length, 1, "one partial cell"); assert.equal(tagsIn("rw-not_stated").length, 1, "one no-data cell");
+  assert.equal(tagsIn("rw-announced")[0].attrs.title, "Reason: pending_timestamps", "the reason for the gap is available on the cell");
+  assert.ok(!/Coverage/.test(text.replace(/USDC coverage|EURC coverage/g, "")), "no merged per-day coverage column remains");
 });
