@@ -81,6 +81,11 @@ node scripts/ecosystem-sync.js --write    # updates data/ecosystem.json
 ```
 Existing entries are never deleted; one that has left the official page is marked "earlier snapshot".
 
+### Real-world adoption, infrastructure map and onchain activity
+The top of the same page adds three connected sections: **Real-World Adoption** (payment and cash-access companies, with each relationship to Arc labeled confirmed, announced or not stated, and a source link for every statement), a **Payment Infrastructure Map** (verified live, officially announced and conceptual relationships drawn differently), and **On-chain Activity** (only indexed USDC and EURC transfers; a dash means no indexed data, and no transfer is attributed to a company without verified wallet or contract ownership).
+
+The content lives in `data/real-world-adoption.json`, served at `/api/ecosystem/adoption`. To add a project, add an entry under `projects` (use `sourceIds` that exist under `sources`); the page needs no change. A project can only show onchain numbers once its `onchain.registryProtocolId` points at a verified protocol registry entry.
+
 ## Roadmap
 
 - Expand verified protocol coverage across Arc.
