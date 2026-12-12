@@ -1,7 +1,7 @@
 /* Lensora V2 shared client helpers. API data is only ever rendered as text nodes, never parsed as markup. */
 (function () {
   "use strict";
-  var NAV = [["Overview", "/"], ["Whale Radar", "/whale-radar"], ["Capital Flows", "/capital-flows"], ["Wallet Intelligence", "/wallet-intelligence"], ["Protocols", "/protocols"], ["Sentinel", "/sentinel"], ["Watch", "/watch"], ["Developer API", "/developers"]];
+  var NAV = [["Overview", "/"], ["Whale Radar", "/whale-radar"], ["Capital Flows", "/capital-flows"], ["Wallet Intelligence", "/wallet-intelligence"], ["Protocols", "/protocols"], ["Real-World Adoption", "/ecosystem"], ["Sentinel", "/sentinel"], ["Watch", "/watch"], ["Developer API", "/developers"]];
   var TOOLS = [["Swap", "/swap"], ["Bridge", "/bridge"], ["Send", "/send"], ["Daily", "/daily"]];
 
   function el(tag, attrs, kids) {
