@@ -1,0 +1,484 @@
+{
+  "schema": 1,
+  "updated": "2026-12-12",
+  "note": "Documented information only. Every statement cites a source below. A relationship is 'confirmed' only when an official source states it as fact, 'announced' when an official source states it as a plan, aim or documented product feature, and 'not_stated' when no reviewed source says it. Lensora adds no adoption statistics.",
+  "sources": {
+    "circle-validators-release": {
+      "label": "Circle press release, 5 Aug 2026: founding validator cohort",
+      "url": "https://www.circle.com/pressroom/circle-announces-founding-validator-cohort-and-major-integrations-for-arc-ahead-of-september-16-mainnet-launch"
+    },
+    "arc-mainnet-launch-release": {
+      "label": "Arc press release, 16 Sep 2026: mainnet launch",
+      "url": "https://www.arc.io/pressroom/circle-launches-arc-mainnet-an-economic-operating-system-for-the-internet"
+    },
+    "arc-network-page": {
+      "label": "Arc network page: founding validator cohort",
+      "url": "https://www.arc.io/network"
+    },
+    "arc-blog-moneygram": {
+      "label": "Arc blog, 11 Dec 2026: MoneyGram and stablecoins",
+      "url": "https://www.arc.io/blog/why-the-best-blockchain-experience-may-be-the-one-customers-dont-think-about"
+    },
+    "arc-house-article": {
+      "label": "Arc House, 11 Dec 2026: MoneyGram, making stablecoins useful in everyday payments",
+      "url": "https://community.arc.io/home/blogs/moneygram-making-stablecoins-useful-in-everyday-payments"
+    },
+    "moneygram-wallet-faq": {
+      "label": "MoneyGram Wallet FAQ (MoneyGram)",
+      "url": "https://www.moneygram.com/us/en/help-center/faq/services/moneygram-wallet"
+    },
+    "moneygram-site": {
+      "label": "MoneyGram website",
+      "url": "https://www.moneygram.com/"
+    },
+    "arc-contracts-doc": {
+      "label": "Arc contract addresses (USDC and EURC on Arc)",
+      "url": "https://docs.arc.io/arc/references/contract-addresses.md"
+    }
+  },
+  "statusKinds": {
+    "confirmed": {
+      "label": "Confirmed",
+      "help": "Stated as fact by an official source. This is not the same as verified onchain: only a Verified live line on the map means Lensora can see it in its indexed data."
+    },
+    "announced": {
+      "label": "Announced",
+      "help": "Stated by an official source as a plan, aim or documented product feature. Lensora has not verified it onchain."
+    },
+    "not_stated": {
+      "label": "Not stated",
+      "help": "No reviewed source says this. Lensora does not assume it."
+    },
+    "unverified": {
+      "label": "Unverified",
+      "help": "A claim from a source that is not official. Shown only so it can be checked."
+    }
+  },
+  "categories": [
+    {
+      "id": "cross-border-payments",
+      "label": "Cross-border payments"
+    },
+    {
+      "id": "remittances",
+      "label": "Remittances"
+    },
+    {
+      "id": "cash-in-cash-out",
+      "label": "Cash-in / cash-out"
+    },
+    {
+      "id": "digital-wallets",
+      "label": "Digital wallets"
+    },
+    {
+      "id": "merchant-payments",
+      "label": "Merchant payments"
+    },
+    {
+      "id": "financial-infrastructure",
+      "label": "Financial infrastructure"
+    },
+    {
+      "id": "institutional-settlement",
+      "label": "Institutional settlement"
+    }
+  ],
+  "projects": [
+    {
+      "id": "moneygram",
+      "name": "MoneyGram",
+      "categories": [
+        "remittances",
+        "cross-border-payments",
+        "cash-in-cash-out",
+        "digital-wallets",
+        "financial-infrastructure"
+      ],
+      "summary": "Money transfer company with a retail cash network. Its MoneyGram Wallet app lets people hold, send and receive USDC and add or withdraw it as cash at MoneyGram locations, according to MoneyGram's FAQ.",
+      "website": "https://www.moneygram.com/",
+      "docs": "https://www.moneygram.com/us/en/help-center/faq/services/moneygram-wallet",
+      "sourceIds": [
+        "moneygram-site",
+        "moneygram-wallet-faq",
+        "arc-house-article"
+      ],
+      "arcRelationships": [
+        {
+          "id": "cohort-naming",
+          "label": "Named in the founding validator cohort",
+          "status": "confirmed",
+          "statement": "Circle's 5 Aug 2026 release and Arc's network page name MoneyGram in Arc's founding validator cohort.",
+          "caveat": "This confirms the naming only. It does not show that MoneyGram runs a validator today; see the next item.",
+          "sourceIds": [
+            "circle-validators-release",
+            "arc-network-page",
+            "arc-house-article"
+          ]
+        },
+        {
+          "id": "validator-operation",
+          "label": "Operating as a validator",
+          "status": "announced",
+          "statement": "Arc's 11 Dec 2026 blog says MoneyGram is also a founding validator on Arc, helping operate and secure the network. Circle's 16 Sep 2026 release describes a phased rollout of the validator cohort.",
+          "caveat": "Lensora does not index validator sets and has not verified validator operation onchain, so this is not a verified live integration.",
+          "sourceIds": [
+            "arc-blog-moneygram",
+            "arc-mainnet-launch-release"
+          ]
+        },
+        {
+          "id": "stablecoin-settlement",
+          "label": "Stablecoin settlement and payments",
+          "status": "announced",
+          "statement": "Circle's 16 Sep 2026 release says global payments firms including MoneyGram \"will be enabling internet-scale settlement with stablecoins\". In Arc's 11 Dec 2026 blog MoneyGram's CEO says chains such as Arc \"are going to play a very important role\" for MoneyGram.",
+          "caveat": "Plans and stated intent. No source describes a live MoneyGram payment flow on Arc.",
+          "sourceIds": [
+            "arc-mainnet-launch-release",
+            "arc-blog-moneygram"
+          ]
+        },
+        {
+          "id": "wallet-network",
+          "label": "MoneyGram Wallet on Arc",
+          "status": "not_stated",
+          "statement": "MoneyGram's FAQ says wallet funds are sent on the blockchain and does not name the network. None of the reviewed Circle, Arc or MoneyGram sources says the wallet runs on Arc.",
+          "caveat": "Lensora therefore does not claim it.",
+          "sourceIds": [
+            "moneygram-wallet-faq",
+            "circle-validators-release",
+            "arc-blog-moneygram"
+          ]
+        }
+      ],
+      "ownProduct": {
+        "heading": "What MoneyGram documents about its own wallet (network not named)",
+        "status": "announced",
+        "sourceIds": [
+          "moneygram-wallet-faq"
+        ],
+        "points": [
+          "MoneyGram Wallet holds USDC, which users can send, receive and request.",
+          "USDC can be added with cash and withdrawn as cash at a MoneyGram location; the FAQ says to complete it within 24 hours with a valid ID.",
+          "As of the FAQ, funds can only be sent to or from another MoneyGram Wallet.",
+          "The FAQ describes USDC as issued by Circle."
+        ]
+      },
+      "statedAim": {
+        "statement": "The Arc House article describes MoneyGram's aim as putting stablecoin infrastructure behind familiar payment flows and connecting digital balances to local cash through its retail network.",
+        "status": "announced",
+        "sourceIds": [
+          "arc-house-article"
+        ]
+      },
+      "onchain": {
+        "registryProtocolId": null,
+        "state": "not_attributable",
+        "reason": "No verified MoneyGram wallet or contract address is registered in Lensora and none is published in the sources above. Ordinary token transfers cannot be assigned to MoneyGram, to cash withdrawals or to remittances."
+      },
+      "mapNodes": [
+        "moneygram",
+        "moneygram-wallet",
+        "moneygram-locations",
+        "arc-validators"
+      ]
+    }
+  ],
+  "map": {
+    "layers": [
+      {
+        "id": "assets",
+        "label": "Stablecoin assets"
+      },
+      {
+        "id": "chain",
+        "label": "Blockchain infrastructure"
+      },
+      {
+        "id": "wallets",
+        "label": "Wallets"
+      },
+      {
+        "id": "apps",
+        "label": "Payment applications"
+      },
+      {
+        "id": "remit",
+        "label": "Remittance providers"
+      },
+      {
+        "id": "cash",
+        "label": "Cash-in / cash-out networks"
+      },
+      {
+        "id": "people",
+        "label": "Merchants and end users"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "usdc",
+        "layer": "assets",
+        "label": "USDC",
+        "detail": "Arc's gas token and the main indexed asset. Lensora indexes native and ERC-20 USDC as one balance."
+      },
+      {
+        "id": "eurc",
+        "layer": "assets",
+        "label": "EURC",
+        "detail": "Euro stablecoin on Arc. Indexed separately; never added to USDC."
+      },
+      {
+        "id": "arc",
+        "layer": "chain",
+        "label": "Arc",
+        "detail": "Layer 1 network. Lensora indexes USDC and EURC transfers on it."
+      },
+      {
+        "id": "arc-validators",
+        "layer": "chain",
+        "label": "Founding validator cohort",
+        "detail": "Institutions named by Circle as Arc's founding validators."
+      },
+      {
+        "id": "wallets-generic",
+        "layer": "wallets",
+        "label": "Wallets (ecosystem directory)",
+        "detail": "Wallet projects listed in Arc's ecosystem directory. Listing is not an integration claim."
+      },
+      {
+        "id": "moneygram-wallet",
+        "layer": "wallets",
+        "label": "MoneyGram Wallet",
+        "detail": "MoneyGram's USDC wallet app. Its network is not named in the FAQ."
+      },
+      {
+        "id": "payment-apps",
+        "layer": "apps",
+        "label": "Payment applications",
+        "detail": "Illustrative layer: apps that use stablecoin rails behind a familiar experience. No specific app is claimed."
+      },
+      {
+        "id": "moneygram",
+        "layer": "remit",
+        "label": "MoneyGram",
+        "detail": "Money transfer company and founding validator."
+      },
+      {
+        "id": "moneygram-locations",
+        "layer": "cash",
+        "label": "MoneyGram locations",
+        "detail": "Retail locations where MoneyGram Wallet cash-in and cash-out is available, per MoneyGram."
+      },
+      {
+        "id": "merchants",
+        "layer": "people",
+        "label": "Merchants",
+        "detail": "Illustrative: businesses accepting stablecoin payments. None is claimed."
+      },
+      {
+        "id": "end-users",
+        "layer": "people",
+        "label": "End users",
+        "detail": "People who send, receive and spend the money."
+      }
+    ],
+    "edges": [
+      {
+        "id": "usdc-arc",
+        "from": "usdc",
+        "to": "arc",
+        "status": "verified_live",
+        "label": "USDC is native on Arc",
+        "note": "Listed in Arc's contract documentation and indexed by Lensora's canonical transfer pipeline.",
+        "sourceIds": [
+          "arc-contracts-doc"
+        ]
+      },
+      {
+        "id": "eurc-arc",
+        "from": "eurc",
+        "to": "arc",
+        "status": "verified_live",
+        "label": "EURC is deployed on Arc",
+        "note": "Listed in Arc's contract documentation and indexed by Lensora.",
+        "sourceIds": [
+          "arc-contracts-doc"
+        ]
+      },
+      {
+        "id": "arc-validators",
+        "from": "arc",
+        "to": "arc-validators",
+        "status": "announced",
+        "label": "Founding validator cohort",
+        "note": "Announced by Circle; Lensora does not index validator sets.",
+        "sourceIds": [
+          "circle-validators-release",
+          "arc-network-page"
+        ]
+      },
+      {
+        "id": "validators-moneygram",
+        "from": "arc-validators",
+        "to": "moneygram",
+        "status": "announced",
+        "label": "Named in the founding validator cohort",
+        "note": "Documented by Circle and Arc. It is Confirmed on MoneyGram's card because official sources name MoneyGram; on the map it is Officially announced because Lensora cannot verify it in indexed data.",
+        "sourceIds": [
+          "circle-validators-release",
+          "arc-network-page",
+          "arc-blog-moneygram"
+        ],
+        "card": {
+          "project": "moneygram",
+          "relationship": "cohort-naming"
+        }
+      },
+      {
+        "id": "validators-moneygram-operation",
+        "from": "arc-validators",
+        "to": "moneygram",
+        "status": "announced",
+        "label": "Operating as a validator",
+        "note": "Stated in Arc's blog; Circle describes a phased rollout. Not verified onchain: Lensora does not index validator sets.",
+        "sourceIds": [
+          "arc-blog-moneygram",
+          "arc-mainnet-launch-release"
+        ],
+        "card": {
+          "project": "moneygram",
+          "relationship": "validator-operation"
+        }
+      },
+      {
+        "id": "usdc-moneygram-wallet",
+        "from": "usdc",
+        "to": "moneygram-wallet",
+        "status": "announced",
+        "label": "The wallet holds USDC",
+        "note": "Documented by MoneyGram. The network is not named, so this is not shown as a link to Arc.",
+        "sourceIds": [
+          "moneygram-wallet-faq"
+        ]
+      },
+      {
+        "id": "moneygram-wallet-arc",
+        "from": "moneygram-wallet",
+        "to": "arc",
+        "status": "conceptual",
+        "label": "Not confirmed",
+        "note": "No reviewed source says MoneyGram Wallet runs on Arc. Drawn only to mark the open question.",
+        "sourceIds": [
+          "moneygram-wallet-faq"
+        ],
+        "card": {
+          "project": "moneygram",
+          "relationship": "wallet-network"
+        }
+      },
+      {
+        "id": "wallet-cash",
+        "from": "moneygram-wallet",
+        "to": "moneygram-locations",
+        "status": "announced",
+        "label": "Cash-in and cash-out at MoneyGram locations",
+        "note": "Documented by MoneyGram.",
+        "sourceIds": [
+          "moneygram-wallet-faq"
+        ]
+      },
+      {
+        "id": "moneygram-cash",
+        "from": "moneygram",
+        "to": "moneygram-locations",
+        "status": "announced",
+        "label": "Retail network",
+        "note": "Described in the Arc House article.",
+        "sourceIds": [
+          "arc-house-article"
+        ]
+      },
+      {
+        "id": "wallet-users",
+        "from": "moneygram-wallet",
+        "to": "end-users",
+        "status": "announced",
+        "label": "Send and receive between wallet users",
+        "note": "Documented by MoneyGram; limited to other MoneyGram Wallets as of the FAQ.",
+        "sourceIds": [
+          "moneygram-wallet-faq"
+        ]
+      },
+      {
+        "id": "arc-wallets",
+        "from": "arc",
+        "to": "wallets-generic",
+        "status": "conceptual",
+        "label": "Wallets can hold stablecoins on Arc",
+        "note": "General flow; the directory lists wallet projects but does not verify integrations.",
+        "sourceIds": []
+      },
+      {
+        "id": "wallets-apps",
+        "from": "wallets-generic",
+        "to": "payment-apps",
+        "status": "conceptual",
+        "label": "Wallets feed payment apps",
+        "note": "Illustrative flow only.",
+        "sourceIds": []
+      },
+      {
+        "id": "apps-merchants",
+        "from": "payment-apps",
+        "to": "merchants",
+        "status": "conceptual",
+        "label": "Apps serve merchants",
+        "note": "Illustrative flow only.",
+        "sourceIds": []
+      },
+      {
+        "id": "merchants-users",
+        "from": "merchants",
+        "to": "end-users",
+        "status": "conceptual",
+        "label": "Merchants serve end users",
+        "note": "Illustrative flow only.",
+        "sourceIds": []
+      }
+    ]
+  },
+  "edgeKinds": {
+    "verified_live": {
+      "label": "Verified live",
+      "help": "Confirmed by official documentation and visible in Lensora's indexed data."
+    },
+    "announced": {
+      "label": "Officially announced",
+      "help": "Stated by an official source (the project card may call a documented fact Confirmed). Lensora has not verified it onchain."
+    },
+    "conceptual": {
+      "label": "Conceptual flow",
+      "help": "Illustrates how the layers relate. It is not a verified or live connection."
+    }
+  },
+  "onchain": {
+    "days": 7,
+    "protocolIds": [
+      "circle-cctp",
+      "circle-gateway",
+      "stablefx"
+    ],
+    "protocolWhy": "Circle's cross-chain USDC and FX contracts, registered from Arc's official contract page. They show stablecoin movement through verified infrastructure, not payments.",
+    "means": [
+      "Counts and amounts are USDC and EURC Transfer events Lensora has indexed on Arc. Native and ERC-20 USDC are counted once; EURC is kept separate.",
+      "A day is complete only when the indexed blocks provably cover it. Partial days are labeled and never summed.",
+      "A dash means there is no indexed data, not zero activity."
+    ],
+    "doesNotMean": [
+      "It is not payment volume, TVL, liquidity, revenue or an adoption statistic.",
+      "Ordinary transfers cannot be classified as remittances, cash withdrawals, merchant payments or purchases.",
+      "Transfers are not attributed to any company without verified wallet or contract ownership."
+    ]
+  }
+}

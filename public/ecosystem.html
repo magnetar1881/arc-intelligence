@@ -44,6 +44,70 @@ header{position:sticky;top:0;z-index:100;padding:12px 28px;display:flex;align-it
 .tg-btn svg{width:20px;height:20px;fill:white}
 body{overflow-x:hidden}
 @media(max-width:768px){header{padding:10px 12px}.page{padding:12px}.eco-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+/* Real-world adoption, payment infrastructure map and onchain activity */
+.rw-steps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.rw-step{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border2);border-radius:999px;background:var(--bg2);color:var(--text2);text-decoration:none;font-size:12px;font-weight:600}
+.rw-step:hover{border-color:var(--blue2);color:var(--text)}
+.rw-num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,var(--blue2),var(--purple));color:#fff;font-size:10px;font-weight:700}
+.rw-section{margin-bottom:30px;scroll-margin-top:70px}
+.rw-lead{font-size:12px;color:var(--text3);line-height:1.6;margin:-4px 0 12px;max-width:860px}
+.rw-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 12px;font-size:11px;color:var(--text3)}
+.rw-legend-item{display:inline-flex;align-items:center;gap:6px}
+.rw-tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;border:1px solid var(--border2);white-space:nowrap}
+.rw-confirmed{color:#34d399;border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.08)}
+.rw-announced{color:var(--blue3);border-color:rgba(59,130,246,.45);background:rgba(59,130,246,.08)}
+.rw-not_stated,.rw-conceptual{color:var(--text3);border-style:dashed;background:rgba(148,163,184,.06)}
+.rw-unverified{color:#fbbf24;border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.08)}
+.rw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.rw-chip,.rw-kind,.rw-btn{font:inherit;font-size:11px;font-weight:600;color:var(--text2);background:var(--bg2);border:1px solid var(--border2);border-radius:999px;padding:5px 11px;cursor:pointer}
+.rw-chip.on,.rw-kind.on{border-color:var(--blue2);background:var(--bg3);color:var(--text)}
+.rw-chip[disabled]{opacity:.45;cursor:not-allowed}
+.rw-btn{padding:3px 9px;border-radius:6px}
+.rw-card{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:16px 18px;margin-bottom:12px}
+.rw-card h3{font-size:16px;margin-bottom:6px}
+.rw-cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.rw-cat{font-size:10px;color:var(--text3);border:1px solid var(--border);border-radius:5px;padding:1px 7px}
+.rw-summary,.rw-rel p{font-size:12px;color:var(--text2);line-height:1.6;margin:4px 0}
+.rw-sub{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text3);margin:14px 0 6px}
+.rw-rel{border-left:2px solid var(--border3);padding:4px 0 4px 12px;margin:8px 0;font-size:12px}
+.rw-rel ul,.rw-two ul,.rw-detail ul,.rw-edge-list ul{margin:6px 0 6px 18px;font-size:12px;color:var(--text2);line-height:1.6}
+.rw-caveat{font-size:11px;color:var(--muted);margin-top:2px}
+.rw-src{font-size:11px;color:var(--dim);margin-top:4px}
+.rw-src a,.rw-actions a,.rw-detail a,.rw-edge-list a{color:var(--blue3);text-decoration:none}
+.rw-src a:hover,.rw-actions a:hover{text-decoration:underline}
+.rw-actions{font-size:12px;margin-top:10px;color:var(--dim)}
+.rw-map{position:relative;border:1px solid var(--border2);border-radius:10px;background:var(--bg2);padding:10px 14px}
+.rw-svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.rw-path{fill:none;stroke-width:1.6;opacity:.55}
+.rw-path.on{opacity:1;stroke-width:2.4}
+.rw-path-verified_live{stroke:#10b981}
+.rw-path-announced{stroke:#60a5fa;stroke-dasharray:7 4}
+.rw-path-conceptual{stroke:#94a3b8;stroke-dasharray:2 5}
+.rw-layer{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border)}
+.rw-layer:last-child{border-bottom:0}
+.rw-layer-label{width:150px;flex:0 0 150px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--text3)}
+.rw-nodes{display:flex;flex-wrap:wrap;gap:10px;position:relative;z-index:1}
+.rw-node{font:inherit;font-size:12px;font-weight:600;color:var(--text);background:var(--bg3);border:1px solid var(--border3);border-radius:8px;padding:7px 12px;cursor:pointer}
+.rw-node:hover,.rw-node.focus{border-color:var(--blue3)}
+.rw-node.on{border-color:var(--purple);box-shadow:0 0 0 2px rgba(139,92,246,.25)}
+.rw-node.dim{opacity:.4}
+.rw-kind .rw-line{display:inline-block;width:26px;height:0;border-top:2px solid;vertical-align:middle}
+.rw-line-verified_live{border-top-style:solid;border-color:#10b981}
+.rw-line-announced{border-top-style:dashed;border-color:#60a5fa}
+.rw-line-conceptual{border-top-style:dotted;border-color:#94a3b8}
+.rw-detail{margin-top:12px;padding:12px 14px;border:1px solid var(--border2);border-radius:10px;background:var(--bg2);font-size:12px;color:var(--text2)}
+.rw-detail h4{font-size:13px;margin-bottom:4px}
+.rw-hint{font-size:12px;color:var(--muted);line-height:1.6}
+.rw-edge-list{margin-top:10px;font-size:12px;color:var(--text2)}
+.rw-edge-list summary{cursor:pointer;color:var(--text3);font-weight:600}
+.rw-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:6px}
+.rw-scroll{overflow-x:auto;margin:6px 0 10px}
+.rw-table{width:100%;border-collapse:collapse;font-size:12px}
+.rw-table th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--text3);padding:6px 10px;border-bottom:1px solid var(--border2);white-space:nowrap}
+.rw-table td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:top}
+.rw-unavail{padding:12px 14px;border:1px dashed var(--border3);border-radius:10px;background:var(--bg2);font-size:12px;color:var(--text2)}
+.rw-cov{font-size:12px;color:var(--text2);margin:0 0 6px}
+@media(max-width:768px){.rw-two{grid-template-columns:1fr}.rw-layer{flex-direction:column;align-items:flex-start;gap:8px}.rw-layer-label{width:auto;flex:none}.rw-svg{display:none}}
 </style>
 </head>
 <body>
@@ -55,6 +119,8 @@ body{overflow-x:hidden}
   <div class="page-title">🌐 Arc Ecosystem</div>
   <div class="page-sub">Projects building on Arc: DEXs, bridges, wallets, issuers, infrastructure, and more</div>
   <div class="disclaimer">⚠️ Projects are copied from arc.io/ecosystem. Being listed there does not mean Lensora has verified a project, its contracts, or that it is live on Arc mainnet. For reference only — always verify before transacting.</div>
+  <div id="rw-root"><div class="empty">Loading real-world adoption...</div></div>
+  <div class="section-title" id="eco-directory">Project directory</div>
   <div class="page-sub" id="eco-meta"></div>
   <div id="eco-content"><div class="empty">Loading...</div></div>
 </div>
@@ -95,6 +161,7 @@ async function init(){
 }
 init();
 </script>
+<script src="/ecosystem-adoption.js" defer></script>
 <style>
 .site-footer{background:var(--bg2);border-top:1px solid var(--border);padding:36px 28px 0;margin-top:24px}
 .sf-cols{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:32px;padding-bottom:28px}

@@ -376,6 +376,16 @@ app.get("/api/ecosystem", (req, res) => {
   }
 });
 
+// Real-world adoption and payment-infrastructure map shown on the Ecosystem page. A separate file, so /api/ecosystem keeps its shape.
+app.get("/api/ecosystem/adoption", (req, res) => {
+  const adoptionPath = path.join(__dirname, "../../data/real-world-adoption.json");
+  try {
+    res.json(JSON.parse(fs.readFileSync(adoptionPath, "utf8")));
+  } catch (err) {
+    res.status(500).json({ error: "real-world-adoption.json okunamadı" });
+  }
+});
+
 // ========================
 // API: anomalies
 // ========================
