@@ -372,83 +372,6 @@ function getTopWhales(limit = 10) {
   });
 }
 
-// ========================
-// SUBSCRIPTIONS
-// ========================
-function addSubscription(chatId, token) {
-  const normalizedToken = token ? token.toLowerCase() : null;
-  return new Promise((resolve, reject) => {
-    db.run(
-      `INSERT OR IGNORE INTO subscriptions (chat_id, token) VALUES (?, ?)`,
-      [String(chatId), normalizedToken],
-      function (err) {
-        if (err) reject(err);
-        else resolve(this?.changes);
-      }
-    );
-  });
-}
-
-function removeSubscription(chatId, token) {
-  const normalizedToken = token ? token.toLowerCase() : null;
-  return new Promise((resolve, reject) => {
-    const sql = normalizedToken === null
-      ? `DELETE FROM subscriptions WHERE chat_id = ? AND token IS NULL`
-      : `DELETE FROM subscriptions WHERE chat_id = ? AND token = ?`;
-    const params = normalizedToken === null ? [String(chatId)] : [String(chatId), normalizedToken];
-
-    db.run(sql, params, function (err) {
-      if (err) reject(err);
-      else resolve(this?.changes);
-    });
-  });
-}
-
-function removeAllSubscriptionsForChat(chatId) {
-  return new Promise((resolve, reject) => {
-    db.run(
-      `DELETE FROM subscriptions WHERE chat_id = ?`,
-      [String(chatId)],
-      function (err) {
-        if (err) reject(err);
-        else resolve(this?.changes);
-      }
-    );
-  });
-}
-
-// Bir token için alarm gönderilecek chat_id listesi.
-// token IS NULL olanlar (her şeye abone) + o tokene özel abone olanlar.
-function getSubscribersForToken(tokenAddress) {
-  const normalizedToken = tokenAddress.toLowerCase();
-  return new Promise((resolve, reject) => {
-    db.all(
-      `SELECT DISTINCT chat_id FROM subscriptions WHERE token IS NULL OR token = ?`,
-      [normalizedToken],
-      (err, rows) => {
-        if (err) reject(err);
-        else resolve(rows.map((r) => r.chat_id));
-      }
-    );
-  });
-}
-
-function getSubscriptionsForChat(chatId) {
-  return new Promise((resolve, reject) => {
-    db.all(
-      `SELECT token FROM subscriptions WHERE chat_id = ?`,
-      [String(chatId)],
-      (err, rows) => {
-        if (err) reject(err);
-        else resolve(rows.map((r) => r.token));
-      }
-    );
-  });
-}
-
-// ========================
-// WALLET LOOKUP
-// ========================
 function getWalletStats(wallet) {
   return new Promise((resolve, reject) => {
     db.get(
@@ -555,64 +478,6 @@ function getDigestTotalCount(hours = 24) {
       (err, row) => {
         if (err) reject(err);
         else resolve(row ? row.count : 0);
-      }
-    );
-  });
-}
-
-function addWatch(chatId, kind, value) {
-  const k = String(kind || "").toLowerCase();
-  const v = String(value || "").toLowerCase();
-  return new Promise((resolve, reject) => {
-    db.run(
-      `INSERT OR IGNORE INTO watchlist (chat_id, kind, value) VALUES (?, ?, ?)`,
-      [String(chatId), k, v],
-      function (err) {
-        if (err) reject(err);
-        else resolve(this?.changes);
-      }
-    );
-  });
-}
-
-function removeWatch(chatId, kind, value) {
-  const k = String(kind || "").toLowerCase();
-  const v = String(value || "").toLowerCase();
-  return new Promise((resolve, reject) => {
-    db.run(
-      `DELETE FROM watchlist WHERE chat_id = ? AND kind = ? AND value = ?`,
-      [String(chatId), k, v],
-      function (err) {
-        if (err) reject(err);
-        else resolve(this?.changes);
-      }
-    );
-  });
-}
-
-function getWatchlistForChat(chatId) {
-  return new Promise((resolve, reject) => {
-    db.all(
-      `SELECT kind, value, created_at FROM watchlist WHERE chat_id = ? ORDER BY created_at DESC`,
-      [String(chatId)],
-      (err, rows) => {
-        if (err) reject(err);
-        else resolve(rows || []);
-      }
-    );
-  });
-}
-
-function getWatchers(kind, value) {
-  const k = String(kind || "").toLowerCase();
-  const v = String(value || "").toLowerCase();
-  return new Promise((resolve, reject) => {
-    db.all(
-      `SELECT DISTINCT chat_id FROM watchlist WHERE kind = ? AND value = ?`,
-      [k, v],
-      (err, rows) => {
-        if (err) reject(err);
-        else resolve((rows || []).map((r) => r.chat_id));
       }
     );
   });
@@ -813,20 +678,6 @@ function getRecentWhaleCluster(asset, minutes = 30) {
   });
 }
 
-function getStrategyWatchers(strategyKey) {
-  return new Promise((resolve, reject) => {
-    db.all(
-      `SELECT DISTINCT chat_id FROM watchlist
-       WHERE kind = 'strategy' AND value = ?`,
-      [String(strategyKey || "").toLowerCase()],
-      (err, rows) => {
-        if (err) reject(err);
-        else resolve((rows || []).map((r) => r.chat_id));
-      }
-    );
-  });
-}
-
 module.exports = {
   insertWhale,
   updateWallet,
@@ -835,20 +686,11 @@ module.exports = {
   updateTokenStats,
   updateTokenRiskScore,
   getTopWhales,
-  addSubscription,
-  removeSubscription,
-  removeAllSubscriptionsForChat,
-  getSubscribersForToken,
-  getSubscriptionsForChat,
   getAnomalies,
   getWalletStats,
   getTokenTrustScore,
   getRecentWhalesForWallet,
   getWhaleByTxHash,
-  addWatch,
-  removeWatch,
-  getWatchlistForChat,
-  getWatchers,
   getStablecoinFlow,
   getDigestByToken,
   getDigestByWallet,
@@ -857,6 +699,5 @@ module.exports = {
   getRecentSignals,
   getRecentSignalsSinceHours,
   getSignalsSinceMinutes,
-  getRecentWhaleCluster,
-  getStrategyWatchers
+  getRecentWhaleCluster
 };

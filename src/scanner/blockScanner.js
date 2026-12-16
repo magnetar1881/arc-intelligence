@@ -11,7 +11,6 @@ const {
 
 const { ethers } = require("ethers");
 const { askArc } = require("../appkit/askArc");
-// Telegram removed — no sendAlert
 const { evaluateSignals } = require("./signalEngine");
 const { lookupLabel } = require("../database/labels");
 
@@ -337,7 +336,7 @@ async function startScanner() {
                   "signals emitted:",
                   newSignals.map((s) => `${s.type}:${s.asset}`).join(", ")
                 );
-                // Telegram removed — signals logged only
+                // signals are logged only
                 for (const s of newSignals) {
                   console.log("signal:", s.type, s.asset);
                 }
@@ -455,7 +454,7 @@ Tx:
                 `\n` +
                 `Write the 2-4 sentence commentary now. No addresses. No scores. No markdown:`;
 
-              // ── 1. askArc (isolated — Telegram failure must not erase good text) ──
+              // ── 1. askArc (isolated — a failure here must not erase good text) ──
               let analysisText = null;
               try {
                 const analysis = await askArc(agentQuestion, "whale-agent");

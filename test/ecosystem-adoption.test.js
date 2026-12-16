@@ -90,7 +90,7 @@ test("endpoint: /api/ecosystem/adoption serves the file and /api/ecosystem keeps
     for (const f of ["real-world-adoption.json", "ecosystem.json"]) fs.copyFileSync(path.join(ROOT, "data", f), path.join(tmp, "data", f));
     fs.writeFileSync(path.join(tmp, "package.json"), fs.readFileSync(path.join(ROOT, "package.json"))); fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(tmp, "node_modules"));
     const port = await freePort();
-    child = spawn(process.execPath, ["src/app.js"], { cwd: tmp, env: { PATH: process.env.PATH, RPC_URL: "https://rpc.invalid.example", DASHBOARD_PORT: String(port), SCANNER_ENABLED: "false", TELEGRAM_ENABLED: "false" }, stdio: "ignore" });
+    child = spawn(process.execPath, ["src/app.js"], { cwd: tmp, env: { PATH: process.env.PATH, RPC_URL: "https://rpc.invalid.example", DASHBOARD_PORT: String(port), SCANNER_ENABLED: "false" }, stdio: "ignore" });
     const t0 = Date.now(); for (;;) { try { if ((await fetch(`http://127.0.0.1:${port}/api/ecosystem`)).status) break; } catch (_) { /* not up yet */ } if (Date.now() - t0 > 15000) throw new Error("app did not start"); await new Promise((r) => setTimeout(r, 150)); }
     const get = async (p) => { const r = await fetch(`http://127.0.0.1:${port}${p}`); return { status: r.status, type: r.headers.get("content-type") || "", text: await r.text() }; };
     const adoption = await get("/api/ecosystem/adoption"); assert.equal(adoption.status, 200); assert.deepEqual(JSON.parse(adoption.text), DATA);

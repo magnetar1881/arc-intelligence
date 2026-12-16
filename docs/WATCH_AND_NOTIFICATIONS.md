@@ -16,7 +16,7 @@ The cursor identifies an event (block, log index, transaction, side), not a tran
 |---|---|---|
 | Webhooks | **Not implemented** | Delivering to user-supplied URLs needs SSRF protection (DNS rebinding, private ranges, redirects), request signing, retries and per-user secret storage. The specification forbids insecure public webhook delivery, and no verified design was built in this release. |
 | Web Push | **Not implemented** | Needs a service worker, VAPID key management and server-side storage of push subscriptions tied to wallets, which is a privacy cost the product has not accepted. |
-| Email, Telegram or other channels | **Not implemented** | Telegram is not used by Lensora. No other channel was requested. |
+| Email or other channels | **Not implemented** | No other channel was requested. |
 | Alerts while no page is open | **Not available** | A consequence of the three rows above. |
 
 ## `NOTIFICATIONS_ENABLED`
