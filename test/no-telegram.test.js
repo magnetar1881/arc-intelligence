@@ -9,16 +9,17 @@ const { spawnSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..");
 const WORD = ["tele", "gram"].join("");
-const PATTERN = new RegExp(`${WORD}|t\\.me/|tg-btn|node-${WORD}-bot-api`, "i");
+const PATTERN = new RegExp(`${WORD}|(^|[^a-z0-9])t\\.me\\b|tg://|tg-btn|node-${WORD}-bot-api`, "i"); // also a bare host and the app-scheme link
 const ENV_NAMES = /BOT_TOKEN|process\.env\.CHAT_ID|^CHAT_ID=/m; // setting names, case-sensitive (the database schema keeps its chat_id columns)
-const SKIP_DIRS = new Set(["node_modules", ".git", "data", "test"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "test"]);
+const GENERATED = /^(intel\.json|.*report.*\.json)$/; // written at run time and git-ignored: not part of the shipped data
 const OWN_SPEC = path.join("docs", "LENSORA_V2_SPEC.md"); // the owner's requirements text, kept verbatim
 
 function files(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(e.name) && dir === ROOT) continue;
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) files(p, out); else if (/\.(js|mjs|html|json|md|css|example|txt)$|^\.env\.example$/.test(e.name)) out.push(p);
+    if (e.isDirectory()) files(p, out); else if (!GENERATED.test(e.name) && /\.(js|mjs|html|json|md|css|example|txt)$|^\.env\.example$/.test(e.name)) out.push(p);
   }
   return out;
 }
@@ -28,6 +29,23 @@ test("no source, page, setting, script or document refers to the removed chat in
   const hits = [];
   for (const p of all) { const text = fs.readFileSync(p, "utf8"); text.split("\n").forEach((line, i) => { if (PATTERN.test(line) || ENV_NAMES.test(line)) hits.push(`${path.relative(ROOT, p)}:${i + 1}: ${line.trim().slice(0, 100)}`); }); }
   assert.deepEqual(hits, [], "no references remain");
+});
+
+test("the user-facing JSON under data/ has no link, name or text that points at it", () => {
+  const dir = path.join(ROOT, "data");
+  const names = fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !GENERATED.test(f));
+  assert.ok(names.includes("ecosystem.json") && names.includes("real-world-adoption.json") && names.includes("labels.json"), "the project directory, the adoption data and the labels are all checked");
+  const bad = [];
+  const hostOf = (v) => { try { return new URL(v).hostname.toLowerCase(); } catch (_) { return ""; } };
+  const walk = (o, where, f) => {
+    if (Array.isArray(o)) return o.forEach((v, i) => walk(v, `${where}[${i}]`, f));
+    if (o && typeof o === "object") return Object.entries(o).forEach(([k, v]) => { if (PATTERN.test(k)) bad.push(`${f} key ${where}.${k}`); walk(v, `${where}.${k}`, f); });
+    if (typeof o !== "string") return;
+    const host = hostOf(o); // a link to the chat service, however it is written (t.me, telegram.me, telegram.org, tg://)
+    if (PATTERN.test(o) || /(^|\.)t\.me$/.test(host) || o.toLowerCase().startsWith("tg:")) bad.push(`${f} ${where}: ${o.slice(0, 80)}`);
+  };
+  for (const f of names) walk(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")), "", f);
+  assert.deepEqual(bad, [], "no key, value or link in the data files refers to it");
 });
 
 test("its code, dependency and settings are gone, not just hidden", () => {
@@ -45,7 +63,9 @@ test("the pages have no leftover floating button, empty link or orphan style, an
   const dir = path.join(ROOT, "public");
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".html"))) {
     const html = fs.readFileSync(path.join(dir, f), "utf8");
-    const emptyAnchors = [...html.matchAll(/<a\b([^>]*)>\s*<\/a>/g)].filter((m) => !/aria-label=|\bid="/.test(m[1])); // links filled by a script carry an id assert.equal(emptyAnchors.length, 0, `${f}: no empty link`);
+    // links filled by a script carry an id, a labelled one carries aria-label: both are intentional
+    const emptyAnchors = [...html.matchAll(/<a\b([^>]*)>\s*<\/a>/g)].filter((m) => !/aria-label=|\bid="/.test(m[1]));
+    assert.equal(emptyAnchors.length, 0, `${f}: no empty link`);
     assert.ok(!/<a\b[^>]*\bhref=""/.test(html), `${f}: no link with an empty href`);
     assert.ok(!/<a\b[^>]*class="(tg|social)[^"]*"/.test(html), `${f}: no social-style floating link`);
   }
