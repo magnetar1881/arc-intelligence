@@ -240,68 +240,7 @@ app.get("/api/tokens", (req, res) => {
 // ========================
 // API: özet istatistikler
 // ========================
-app.get("/api/stats", (req, res) => {
-  const queries = [
-    new Promise((resolve, reject) => {
-      db.get(`SELECT COUNT(*) as total FROM whales`, (err, row) => {
-        if (err) reject(err);
-        else resolve({ total_whales: row.total });
-      });
-    }),
-    new Promise((resolve, reject) => {
-      db.get(`SELECT COUNT(*) as total FROM wallets`, (err, row) => {
-        if (err) reject(err);
-        else resolve({ total_wallets: row.total });
-      });
-    }),
-    new Promise((resolve, reject) => {
-      db.get(`SELECT COUNT(*) as total FROM tokens`, (err, row) => {
-        if (err) reject(err);
-        else resolve({ total_tokens: row.total });
-      });
-    }),
-    new Promise((resolve, reject) => {
-      db.get(
-        `SELECT COUNT(DISTINCT txHash) as total FROM whales
-         WHERE timestamp >= datetime('now', '-24 hours')`,
-        (err, row) => {
-          if (err) reject(err);
-          else resolve({ whales_24h: row.total });
-        }
-      );
-    }),
-    new Promise((resolve, reject) => {
-      db.get(
-        `SELECT COUNT(*) as total FROM wallets
-         WHERE total_volume >= 100000
-         AND wallet != '0x0000000000000000000000000000000000000000'`,
-        (err, row) => {
-          if (err) reject(err);
-          else resolve({ whale_wallets: row.total });
-        }
-      );
-    }),
-    new Promise((resolve, reject) => {
-      db.get(
-        `SELECT COALESCE(SUM(amt), 0) as total FROM (
-           SELECT MAX(amount) as amt
-           FROM whales
-           WHERE timestamp >= datetime('now', '-24 hours')
-           GROUP BY txHash
-         )`,
-        (err, row) => {
-          if (err) reject(err);
-          else resolve({ volume_24h: row.total || 0 });
-        }
-      );
-    })
-  ];
-
-
-  Promise.all(queries)
-    .then((results) => res.json(Object.assign({}, ...results)))
-    .catch((err) => res.status(500).json({ error: err.message }));
-});
+require("./home-routes").registerHomeRoutes(app, { db, getRuntime: () => v2Runtime });
 
 app.get("/api/intel", (_req, res) => {
   const p = path.join(__dirname, "../../data/intel.json");
@@ -312,38 +251,7 @@ app.get("/api/intel", (_req, res) => {
   }
 });
 
-app.get("/api/stable-hero", (req, res) => {
-  db.get(`SELECT MAX(timestamp) as last_seen FROM whales`, [], (e1, last) => {
-    db.all(
-      `SELECT token,
-              COUNT(*) as txs,
-              SUM(amt) as volume
-       FROM (
-         SELECT upper(token) as token, txHash, MAX(amount) as amt
-         FROM whales
-         WHERE upper(token) IN ('USDC','EURC')
-           AND timestamp >= datetime('now', '-24 hours')
-         GROUP BY upper(token), txHash
-       )
-       GROUP BY token`,
-      [],
-      (e2, rows) => {
-        if (e1 || e2) {
-          return res.status(500).json({ error: (e1 || e2).message });
-        }
-        const by = {};
-        for (const r of rows || []) by[r.token] = r;
-        res.json({
-          last_seen: last && last.last_seen ? last.last_seen : null,
-          usdc_txs: (by.USDC && by.USDC.txs) || 0,
-          usdc_vol: (by.USDC && by.USDC.volume) || 0,
-          eurc_txs: (by.EURC && by.EURC.txs) || 0,
-          eurc_vol: (by.EURC && by.EURC.volume) || 0
-        });
-      }
-    );
-  });
-});
+// /api/stable-hero is registered together with /api/stats (./home-routes)
 
 // ========================
 // API: digest (son N saat)

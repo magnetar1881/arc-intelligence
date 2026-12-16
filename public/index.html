@@ -734,9 +734,18 @@ async function loadStats(){
     ]);
     document.getElementById('s-wallets').textContent=(d.total_wallets||0).toLocaleString();
     document.getElementById('s-whale-wallets').textContent=(d.whale_wallets||0).toLocaleString();
-    document.getElementById('s-usdc').textContent=fmt(s.usdc_vol)+' · '+(s.usdc_txs||0);
-    document.getElementById('s-eurc').textContent=fmt(s.eurc_vol)+' · '+(s.eurc_txs||0);
-    document.getElementById('s-last').textContent=s.last_seen?timeAgo(s.last_seen):'—';
+    // status: ok | partial (lower bounds, the window is not fully indexed) | unavailable (no numbers); older responses carry no status
+    const unavailable=s.status==='unavailable', partial=s.status==='partial';
+    const note=[s.scope,s.status_reason].filter(Boolean).join(' — ');
+    const card=(id,vol,txs)=>{
+      const el=document.getElementById(id);
+      el.textContent=unavailable?'unavailable':(vol==null||txs==null?'—':fmt(vol)+' · '+txs+(partial?' (partial)':''));
+      if(el.parentElement)el.parentElement.title=note;
+    };
+    card('s-usdc',s.usdc_vol,s.usdc_txs);
+    card('s-eurc',s.eurc_vol,s.eurc_txs);
+    const last=s.last_indexed_at||s.last_seen; // V2 indexing freshness when the adaptive indexer runs, the legacy whale time otherwise
+    document.getElementById('s-last').textContent=unavailable?'—':(last?timeAgo(last):'—');
   }catch(e){}
 }
 
