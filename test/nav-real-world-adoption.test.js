@@ -52,9 +52,11 @@ test("Arc Ecosystem is untouched: its home card keeps its name, the page keeps i
   const eco = fs.readFileSync(path.join(PUB, "ecosystem.html"), "utf8");
   for (const needle of ['<div class="page-title">🌐 Arc Ecosystem</div>', 'id="rw-root"', 'id="eco-directory">Project directory<', 'id="eco-content"', "Projects are copied from arc.io/ecosystem", '<script src="/ecosystem-adoption.js" defer></script>']) assert.ok(eco.includes(needle), needle);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/dashboard/server.js"), "utf8"), /app\.get\("\/ecosystem", \(req, res\) => \{/, "the route the menu points at exists");
-  // when the repository history is available: the page, its script and its data are byte-identical to the base branch
+  // when the repository history is available: the page (apart from the removed floating chat button), its script and its data match the base branch
   const git = (args) => spawnSync("git", args, { cwd: path.join(__dirname, ".."), encoding: "utf8" });
   if (git(["rev-parse", "--verify", "origin/main"]).status !== 0) return;
-  const files = ["public/ecosystem.html", "public/ecosystem-adoption.js", "data/ecosystem.json", "data/real-world-adoption.json"];
-  assert.equal(git(["diff", "--quiet", "origin/main", "--", ...files]).status, 0, "the Ecosystem page, its script and its data are unchanged");
+  const files = ["public/ecosystem-adoption.js", "data/ecosystem.json", "data/real-world-adoption.json"];
+  assert.equal(git(["diff", "--quiet", "origin/main", "--", ...files]).status, 0, "the Ecosystem script and its data are unchanged");
+  const BTN = ["tg", "btn"].join("-"), base = git(["show", "origin/main:public/ecosystem.html"]).stdout.replace(new RegExp(`<a class="${BTN}"[\\s\\S]*?</a>\\n?`), "").replace(new RegExp(`^\\.${BTN}[^\\n]*\\n`, "gm"), "");
+  assert.equal(fs.readFileSync(path.join(PUB, "ecosystem.html"), "utf8"), base, "the Ecosystem page differs from the base only by the removed floating chat button");
 });

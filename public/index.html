@@ -219,9 +219,6 @@ header{
   .sf-desc{max-width:none}
   .sf-legal{flex-direction:column;align-items:flex-start;gap:4px}
 }
-.tg-btn{position:fixed;bottom:20px;right:20px;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#8b5cf6);display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 16px rgba(37,99,235,.3);transition:transform .2s,box-shadow .2s;z-index:99}
-.tg-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(37,99,235,.4)}
-.tg-btn svg{width:20px;height:20px;fill:white}
 .github-btn{position:fixed;bottom:20px;right:70px;width:40px;height:40px;border-radius:50%;background:#181717;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.3);transition:transform .2s,box-shadow .2s;z-index:99}
 .github-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .github-btn img{width:22px;height:22px}
@@ -251,7 +248,7 @@ body{overflow-x:hidden}
   .ask-btn{width:100%}
   #my-wallet-card .mw-grid{grid-template-columns:repeat(2,1fr)!important}
   #intel-meta{overflow-wrap:break-word;word-break:break-all}
-  .tg-btn,.github-btn{display:none}
+  .github-btn{display:none}
   /* nav-more details */
   .nav-more{display:inline-block}
   .nav-more-hide{display:none!important}
@@ -1007,16 +1004,6 @@ function renderChart(data){
         <div style="font-family:JetBrains Mono,monospace;font-size:12px;text-align:right;color:#e2e8f0">${fmt((data.values||[])[i])}</div>
       </div>`).join('');
 
-  if(raw[0]&&raw[0].startsWith('0x')){
-    const eb=document.getElementById('wallet-track-btn');if(eb)eb.remove();
-    const tb=document.createElement('a');
-    tb.id='wallet-track-btn';
-    tb.href=`https://t.me/MagNetar1881_bot?start=subscribe_${raw[0]}`;
-    tb.target='_blank';tb.rel='noopener';
-    tb.textContent='📬 Track #1 Wallet on Telegram';
-    tb.style.cssText='display:block;margin-top:8px;background:transparent;color:var(--blue3);padding:6px 14px;border-radius:6px;font-size:11px;font-family:var(--sans);text-decoration:none;font-weight:600;border:1px solid var(--border3);text-align:center;';
-    result.appendChild(tb);
-  }
   addCloseButton(result);
 }
 
@@ -1031,7 +1018,7 @@ function addCloseButton(result){
   btn.onclick=e=>{
     e.stopPropagation();
     result.style.display='none';
-    ['action-btn','wallet-track-btn','ask-close-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
+    ['action-btn','ask-close-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
   };
   result.style.position='relative';
   result.appendChild(btn);
@@ -1040,7 +1027,7 @@ function addCloseButton(result){
 // ── ACTION BUTTON ──
 function showActionButton(text){
   const result=document.getElementById('ask-result');
-  ['action-btn','wallet-track-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
+  ['action-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
   const t=text.toLowerCase();
   const isBridgeSwap=t.includes('bridge')||t.includes('swap')||t.includes('köprü')||t.includes('layerzero')||t.includes('axelar')||t.includes('across')||t.includes('curve')||t.includes('hibachi')||t.includes('fluid');
   if(isBridgeSwap){
@@ -1057,25 +1044,13 @@ function showActionButton(text){
     }
     return;
   }
-  const walletMatch=text.match(/(?<![:/\w])0x[a-fA-F0-9]{40}(?!\w)/);
-  if(walletMatch){
-    const wallet=walletMatch[0];
-    const tb=document.createElement('a');
-    tb.id='wallet-track-btn';
-    tb.href=`https://t.me/MagNetar1881_bot?start=subscribe_${wallet}`;
-    tb.target='_blank';tb.rel='noopener';tb.textContent='📬 Track on Telegram';
-    tb.style.cssText='display:inline-block;margin-top:10px;background:transparent;color:var(--blue3);padding:7px 16px;border-radius:7px;font-size:12px;font-family:var(--sans);text-decoration:none;font-weight:600;border:1px solid var(--border3);transition:all .2s;';
-    tb.onmouseover=()=>{tb.style.background='rgba(59,130,246,.1)';tb.style.borderColor='var(--blue2)'};
-    tb.onmouseout=()=>{tb.style.background='transparent';tb.style.borderColor='var(--border3)'};
-    result.appendChild(tb);
-  }
 }
 
 // ── INPUT CLEAR ──
 document.getElementById('ask-input').addEventListener('input',function(){
   const result=document.getElementById('ask-result');
   result.style.display='none';
-  ['action-btn','wallet-track-btn','ask-close-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
+  ['action-btn','ask-close-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
 });
 
 // ── SEND QUESTION ──
@@ -1125,7 +1100,7 @@ async function sendQuestion(){
     }catch(e){}
   }
 
-  ['action-btn','wallet-track-btn','ask-close-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
+  ['action-btn','ask-close-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove()});
   answer.textContent='Thinking...';
   result.style.display='block';
   try{

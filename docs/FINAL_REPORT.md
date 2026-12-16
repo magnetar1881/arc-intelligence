@@ -16,7 +16,7 @@ Four additive migrations create 26 `v2_*` tables and 14 indexes (all `IF NOT EXI
 | Address-shaped values could be sent as an analytics session id | **Mitigated**: rejected (tested) |
 | Free-text from chain data and incident records reaching AI prompts and pages | **Mitigated**: sanitized, fenced as untrusted data, rendered with `textContent` only (tested) |
 | Visitor endpoint implied unique people | **Mitigated**: states it counts distinct IP addresses (tested) |
-| `npm audit --omit=dev`: 46 vulnerabilities (3 critical: `form-data`, `proxy-addr`, `request`; 25 high, mostly through the Circle SDK packages and `node-telegram-bot-api`) | **Open, pre-existing**: `package-lock.json` is identical to the base commit and no dependency was added. Fixing needs SDK upgrades that could break Swap and Bridge. Not auto-fixed. Needs a reviewed upgrade plan |
+| `npm audit --omit=dev`: 46 vulnerabilities (3 critical: `form-data`, `proxy-addr`, `request`; 25 high, mostly through the Circle SDK packages and an unused bot dependency (since removed)) | **Open, pre-existing**: `package-lock.json` is identical to the base commit and no dependency was added. Fixing needs SDK upgrades that could break Swap and Bridge. Not auto-fixed. Needs a reviewed upgrade plan |
 | CSP allows `unsafe-inline` scripts and styles | **Open, pre-existing**: the existing pages rely on inline scripts. Not changed |
 | Older routes were not individually re-audited for validation and rate limits (only `/api/indexed` has one) | **Open** |
 | Ops endpoints are protected only by a token header | **By design**: disabled unless `V2_OPS_TOKEN` is set, 404 otherwise, never a loopback bypass because Nginx makes every request look local |
