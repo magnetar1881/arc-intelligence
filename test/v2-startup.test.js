@@ -135,7 +135,7 @@ test("adaptive runtime writes intel.json only for transfers >= 500000, next to t
     await wait(() => fs.existsSync(file));
     const rec = JSON.parse(fs.readFileSync(file, "utf8"));
     assert.equal(rec.amount, 600000); assert.equal(rec.token, "USDC"); assert.equal(rec.tier, "LARGE");
-    assert.equal(rec.text, "600.0K USDC transfer recorded. Model note unavailable.");
+    assert.equal(rec.text, "600.0K USDC transfer recorded.", "600,000 is below the 10,000,000 AI threshold: a plain note, and no model request is made");
     assert.equal(rt.snapshot ? (await rt.snapshot()).intel.written : 1, 1, "visible in the protected diagnostics");
 
     await small.start();
