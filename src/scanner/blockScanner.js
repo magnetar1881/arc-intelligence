@@ -459,7 +459,7 @@ Tx:
               // The model is asked only for very large transfers; below that no request is made at all and the record
               // (with everything else in it) is still written with a plain note.
               let analysisText = null;
-              const wantsModelNote = needsModelNote(amount);
+              const wantsModelNote = needsModelNote(value, decimals); // exact integers, not the float used for display
               if (wantsModelNote) {
                 try {
                   const analysis = await askArc(agentQuestion, "whale-agent");

@@ -84,6 +84,29 @@ test("the model is asked only from 10,000,000, decided before the request; small
   } finally { await s.close(); }
 });
 
+test("every scale, same meaning: native USDC (18), ERC-20 USDC (6) and EURC (6) all ask at exactly 10,000,000, never one unit below", async () => {
+  const s = await setup();
+  try {
+    let n = 0; const logs = (emitter, value, block, tx, index = 0) => rawLog({ emitter, from: A, to: B, value, block, index, tx });
+    const asked = async (batch) => { const before = s.calls.length; await ingest(s, batch); return s.calls.length - before; };
+    // native USDC, 18 decimals
+    assert.equal(await asked([logs(T.SYSTEM_EMITTER, 10000000n * U18 - 1n, 10, ++n)]), 0, "native: 1e-18 below");
+    assert.equal(await asked([logs(T.SYSTEM_EMITTER, 10000000n * U18, 11, ++n)]), 1, "native: exactly 10,000,000");
+    // ERC-20 USDC with no native twin, 6 decimals (rescaled to the canonical scale, then compared exactly)
+    assert.equal(await asked([logs(T.USDC_ERC20, 10000000n * U6 - 1n, 12, ++n)]), 0, "ERC-20: 1e-6 below");
+    assert.equal(await asked([logs(T.USDC_ERC20, 10000000n * U6, 13, ++n)]), 1, "ERC-20: exactly 10,000,000");
+    assert.equal(s.read().token, "USDC"); assert.equal(s.read().amount, 10000000);
+    // a native transfer and its ERC-20 twin are one transfer: one decision, one request, not two
+    assert.equal(await asked([logs(T.SYSTEM_EMITTER, 10000000n * U18, 14, ++n, 0), logs(T.USDC_ERC20, 10000000n * U6, 14, n, 1)]), 1, "native + twin: one request");
+    // EURC, 6 decimals
+    assert.equal(await asked([logs(T.EURC, 10000000n * U6 - 1n, 15, ++n)]), 0, "EURC: 1e-6 below");
+    assert.equal(await asked([logs(T.EURC, 10000000n * U6, 16, ++n)]), 1, "EURC: exactly 10,000,000");
+    // the three exact 10,000,000 cases left the same canonical size, so they crossed the same line
+    const rows = await s.store.db.all("SELECT asset, decimals, raw_amount FROM v2_transfers WHERE raw_amount IN ('10000000000000000000000000','10000000000000','10000000000000') ORDER BY block_number");
+    assert.ok(rows.length >= 3, "the 18-decimal, 6-decimal and EURC rows are stored with their own raw amounts");
+  } finally { await s.close(); }
+});
+
 test("below the threshold the request is never even attempted, whatever the model would do", async () => {
   const s = await setup({ askArc: async () => { throw new Error("the model must not be called below 10,000,000"); } });
   try {

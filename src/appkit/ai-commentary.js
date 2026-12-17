@@ -5,6 +5,10 @@
 
 const AI_COMMENTARY_MIN_UNITS = 10000000; // USDC or EURC, in token units (the same unit rule as the 500000 intel threshold)
 
-const needsModelNote = (amountUnits) => Number.isFinite(amountUnits) && amountUnits >= AI_COMMENTARY_MIN_UNITS;
+// Exact: the raw integer amount and its decimals (18 for native USDC, 6 for ERC-20 USDC and EURC), never a floating point number.
+// 10,000,000 minus one smallest unit is below the threshold at every scale; a float would round the 18-decimal case up to 10,000,000.
+const needsModelNote = (rawValue, decimals) => {
+  try { return BigInt(rawValue) >= BigInt(AI_COMMENTARY_MIN_UNITS) * 10n ** BigInt(decimals); } catch (_) { return false; }
+};
 
 module.exports = { AI_COMMENTARY_MIN_UNITS, needsModelNote };
