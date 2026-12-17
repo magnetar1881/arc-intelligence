@@ -10,11 +10,24 @@ const { AI_COMMENTARY_MIN_UNITS, needsModelNote } = require("../src/appkit/ai-co
 const src = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
-test("the rule: 10,000,000 or more, in token units, and nothing else counts", () => {
+const U = (dec) => 10n ** BigInt(dec);
+const SCALES = [["native USDC", 18], ["ERC-20 USDC", 6], ["EURC", 6]];
+
+test("the rule: 10,000,000 or more, decided on the exact integer at every scale", () => {
   assert.equal(AI_COMMENTARY_MIN_UNITS, 10000000);
-  for (const below of [0, 100000, 499999, 500000, 9999999, 9999999.99, 10000000 - 1e-6]) assert.equal(needsModelNote(below), false, String(below));
-  for (const atOrAbove of [10000000, 10000000.000001, 25000000, 1e12]) assert.equal(needsModelNote(atOrAbove), true, String(atOrAbove));
-  for (const bad of [NaN, undefined, null, "12000000", Infinity * 0]) assert.equal(needsModelNote(bad), false, `${bad} never asks`);
+  for (const [name, dec] of SCALES) {
+    const ten = 10000000n * U(dec);
+    assert.equal(needsModelNote(ten, dec), true, `${name}: exactly 10,000,000 asks`);
+    assert.equal(needsModelNote(ten - 1n, dec), false, `${name}: one smallest unit below does not ask (a float would round the 18-decimal case up)`);
+    assert.equal(needsModelNote(ten + 1n, dec), true, `${name}: just above asks`);
+    for (const below of [0n, 100000n, 500000n, 9999999n]) assert.equal(needsModelNote(below * U(dec), dec), false, `${name}: ${below}`);
+    assert.equal(needsModelNote(25000000n * U(dec), dec), true);
+  }
+  // the same 10,000,000 USDC written at the 18-decimal and at the 6-decimal scale is the same amount, so the same answer
+  assert.equal(needsModelNote(10000000n * U(18), 18), needsModelNote(10000000n * U(6), 6));
+  assert.equal(needsModelNote((10000000n * U(18)) / U(12) - 1n, 6), false, "10,000,000 minus one unit at 6 decimals is below");
+  for (const bad of [undefined, null, "not a number", {}, NaN]) assert.equal(needsModelNote(bad, 6), false, `${String(bad)} never asks`);
+  assert.equal(needsModelNote(10000000n * U(6), 6n), true, "a decimals value delivered as a BigInt (as a contract call returns it) works");
 });
 
 test("legacy scanner: the real code decides before the request, keeps the record, and says only what is true", async () => {
@@ -24,19 +37,20 @@ test("legacy scanner: the real code decides before the request, keeps the record
   const step = legacy.slice(from, to); // the exact code that runs in the scanner, nothing re-typed here
   assert.equal((step.match(/askArc\(/g) || []).length, 1, "one model call in the step");
   assert.ok(step.indexOf("if (wantsModelNote)") < step.indexOf("askArc("), "the call sits inside the threshold check");
-  const run = async (amount, askArc) => {
-    const calls = [];
-    const fn = new AsyncFunction("askArc", "needsModelNote", "amount", "symbol", "agentQuestion", "txHash", "console", `${step}\nreturn analysisText;`);
-    const text = await fn(async (q, who) => { calls.push({ q, who }); return askArc(); }, needsModelNote, amount, "USDC", "PROMPT", "0xabc", { error() {}, log() {} });
+  assert.match(step, /needsModelNote\(value, decimals\)/, "the decision uses the raw integer and its decimals, not the float amount");
+  const run = async (human, dec, askArc) => {
+    const calls = [], value = BigInt(human) * U(dec), amount = Number(human);
+    const fn = new AsyncFunction("askArc", "needsModelNote", "value", "decimals", "amount", "symbol", "agentQuestion", "txHash", "console", `${step}\nreturn analysisText;`);
+    const text = await fn(async (q, who) => { calls.push({ q, who }); return askArc(); }, needsModelNote, value, dec, amount, "USDC", "PROMPT", "0xabc", { error() {}, log() {} });
     return { text, calls };
   };
   const ok = async () => ({ success: true, answer: "  A very large move.  " });
-  let r = await run(9999999.99, ok);   assert.deepEqual([r.calls.length, r.text], [0, "10.00M USDC transfer recorded."], "below 10M: no request, plain note");
-  r = await run(600000, ok);           assert.deepEqual([r.calls.length, r.text], [0, "600.0K USDC transfer recorded."]);
-  r = await run(500000, ok);           assert.equal(r.calls.length, 0, "the intel threshold itself is unchanged and asks nothing");
-  r = await run(10000000, ok);         assert.deepEqual([r.calls.length, r.calls[0] && r.calls[0].who, r.text], [1, "whale-agent", "A very large move."]);
-  r = await run(12000000, async () => { throw new Error("boom"); }); assert.equal(r.text, "12.00M USDC transfer recorded. Model note unavailable.", "a real failure keeps its wording");
-  r = await run(12000000, async () => ({ success: false })); assert.equal(r.text, "12.00M USDC transfer recorded. Model note unavailable.");
+  let r = await run(9999999, 18, ok);   assert.deepEqual([r.calls.length, r.text], [0, "10.00M USDC transfer recorded."], "below 10M: no request, plain note");
+  r = await run(600000, 18, ok);        assert.deepEqual([r.calls.length, r.text], [0, "600.0K USDC transfer recorded."]);
+  r = await run(500000, 18, ok);        assert.equal(r.calls.length, 0, "the intel threshold itself is unchanged and asks nothing");
+  r = await run(10000000, 6, ok);       assert.deepEqual([r.calls.length, r.calls[0] && r.calls[0].who, r.text], [1, "whale-agent", "A very large move."]);
+  r = await run(12000000, 18, async () => { throw new Error("boom"); }); assert.equal(r.text, "12.00M USDC transfer recorded. Model note unavailable.", "a real failure keeps its wording");
+  r = await run(12000000, 6, async () => ({ success: false })); assert.equal(r.text, "12.00M USDC transfer recorded. Model note unavailable.");
 });
 
 test("both paths use the one shared constant, and no other whale trigger exists", () => {
