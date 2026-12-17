@@ -11,6 +11,7 @@ const {
 
 const { ethers } = require("ethers");
 const { askArc } = require("../appkit/askArc");
+const { needsModelNote } = require("../appkit/ai-commentary");
 const { evaluateSignals } = require("./signalEngine");
 const { lookupLabel } = require("../database/labels");
 
@@ -455,24 +456,31 @@ Tx:
                 `Write the 2-4 sentence commentary now. No addresses. No scores. No markdown:`;
 
               // ── 1. askArc (isolated — a failure here must not erase good text) ──
+              // The model is asked only for very large transfers; below that no request is made at all and the record
+              // (with everything else in it) is still written with a plain note.
               let analysisText = null;
-              try {
-                const analysis = await askArc(agentQuestion, "whale-agent");
-                if (analysis && analysis.success && analysis.answer && analysis.answer.trim()) {
-                  analysisText = analysis.answer.trim();
+              const wantsModelNote = needsModelNote(amount);
+              if (wantsModelNote) {
+                try {
+                  const analysis = await askArc(agentQuestion, "whale-agent");
+                  if (analysis && analysis.success && analysis.answer && analysis.answer.trim()) {
+                    analysisText = analysis.answer.trim();
+                  }
+                } catch (err) {
+                  console.error("intel skip", txHash, err && err.message);
                 }
-              } catch (err) {
-                console.error("intel skip", txHash, err && err.message);
               }
 
-              // ── 2. Fallback when AI unavailable or returned empty ──
+              // ── 2. Fallback when no note was asked for, the AI is unavailable or it returned empty ──
               if (!analysisText) {
                 const fmtAmt = amount >= 1e6
                   ? (amount / 1e6).toFixed(2) + "M"
                   : amount >= 1e3
                     ? (amount / 1e3).toFixed(1) + "K"
                     : String(amount);
-                analysisText = `${fmtAmt} ${symbol} transfer recorded. Model note unavailable.`;
+                analysisText = wantsModelNote
+                  ? `${fmtAmt} ${symbol} transfer recorded. Model note unavailable.`
+                  : `${fmtAmt} ${symbol} transfer recorded.`;
               }
 
               intelBase.text = analysisText;

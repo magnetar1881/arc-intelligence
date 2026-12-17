@@ -5,6 +5,8 @@
 //
 // Parity notes (kept on purpose, see docs/INTEL.md):
 // - Only transfers >= 500000 USDC/EURC write the file; 100k to 499,999 stay in the whale feed only.
+// - The model is asked for a note only from 10,000,000 (src/appkit/ai-commentary.js). From 500000 to just below that the
+//   record is still written, with a plain one-line note, and no request is made.
 // - source and direction are null: the legacy CCTP detector compares against truncated 20-byte constants
 //   and can never match, so legacy records carry no CCTP tag either.
 // - fromScore/toScore/fromBehavior/toBehavior are null: the legacy whale score is only maintained by the legacy
@@ -14,6 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const { thresholdRaw, formatUnits, ASSET_DECIMALS } = require("./amounts");
 const { rowToTransfer } = require("./aggregates");
+const { AI_COMMENTARY_MIN_UNITS } = require("../appkit/ai-commentary");
 
 const INTEL_THRESHOLD = 500000; // same constant as the legacy scanner; deliberately not configurable
 const DEFAULT_INTEL_PATH = path.join(__dirname, "../../data/intel.json");
@@ -108,6 +111,8 @@ class IntelWriter {
   }
 
   async note(t, amount, sizeTier) {
+    // Below the AI threshold no request is made at all (checked before anything else, on the exact amount).
+    if (t.assetRaw < thresholdRaw(t.asset, AI_COMMENTARY_MIN_UNITS)) return `${fmtAmt(amount)} ${t.asset} transfer recorded.`;
     if (this.noteCache.has(t.txHash)) return this.noteCache.get(t.txHash);
     let text = null;
     try {
