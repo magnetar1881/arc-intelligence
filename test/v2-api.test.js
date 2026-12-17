@@ -246,7 +246,7 @@ test("the OpenAPI document matches the routes that are actually registered", asy
   } finally { await s.cleanup(); }
 });
 
-test("compatibility whale feed keeps the legacy row shape with one wallet per row and marks legacy rows partial", async () => {
+test("compatibility whale feed keeps the legacy row shape with one row per transfer (the sender side)", async () => {
   const s = await boot();
   try {
     const rows = await compatWhales(s.store, null, 6);
@@ -257,8 +257,7 @@ test("compatibility whale feed keeps the legacy row shape with one wallet per ro
       assert.match(r.timestamp, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
       assert.equal(r.coverage, "adaptive");
     }
-    const tx = rows[0].txHash;
-    assert.deepEqual(rows.filter((r) => r.txHash === tx).map((r) => r.type).sort(), ["WHALE_IN", "WHALE_OUT"]);
+    assert.ok(rows.every((r) => r.type === "WHALE_OUT"), "the recipient's row of the same transfer is not listed again");
   } finally { await s.cleanup(); }
 });
 
