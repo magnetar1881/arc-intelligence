@@ -123,8 +123,64 @@ function extractSwapTokens(question) {
   };
 }
 
+// Adaptive mode: the 24-hour figures come from the canonical V2 index (src/v2/home-stats.js, the same numbers as the home page).
+// Exact decimal strings are only grouped and cut to two decimals here, never converted to floating point.
+function fmtAmount(dec) {
+  const [int, frac = ""] = String(dec).split(".");
+  return `${int.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${(frac + "00").slice(0, 2)}`;
+}
+const fmtCount = (n) => Number(n).toLocaleString("en-US");
+
+async function getV2Stats24h(rt) {
+  try {
+    const { homeSnapshot } = require("../v2/home-stats");
+    const s = await homeSnapshot(rt);
+    if (s.status === "unavailable" || !s.assets || !s.whales) return { status: "unavailable", reason: s.reason || "the V2 index is not available" };
+    return { status: s.status, reason: s.reason, lastIndexedAt: s.lastIndexedAt, assets: s.assets, whales: s.whales };
+  } catch (e) {
+    console.log("askArc v2 stats unavailable:", e.message);
+    return { status: "unavailable", reason: "the V2 statistics could not be computed" };
+  }
+}
+
+// What the model is told about the 24-hour figures. A figure that is not known is described as not available, never as zero.
+function renderV2Block(v2) {
+  const out = [
+    "CURRENT NETWORK STATS (Lensora V2 index of Arc mainnet USDC and EURC transfers, last 24 hours; each transfer is counted once, never once for the sender and once for the recipient):",
+    `- Data status: ${v2.status.toUpperCase()}${v2.reason ? ` (${v2.reason})` : ""}`,
+  ];
+  if (v2.status === "unavailable") {
+    out.push("- The 24-hour figures are NOT AVAILABLE right now. Do not state, estimate or infer any 24-hour count or volume, and never present them as zero. Tell the user that they are currently unavailable.");
+  } else {
+    const partial = v2.status === "partial";
+    if (partial) out.push("- PARTIAL: the 24-hour window is not fully indexed, so every figure below is a lower bound. Say so whenever you quote one.");
+    if (partial && v2.whales.transactions === 0) {
+      out.push("- Whale-sized transfers (100,000 or more): NOT AVAILABLE yet (nothing is indexed in the window so far; this is not zero).");
+    } else {
+      const w = v2.whales.byAsset;
+      out.push(`- Whale-sized transfers (100,000 USDC or EURC or more, each transaction counted once): ${fmtCount(v2.whales.transactions)}`);
+      out.push(`- Whale-sized volume: USDC ${fmtAmount(w.USDC.volume)} (${fmtCount(w.USDC.transactions)} transactions); EURC ${fmtAmount(w.EURC.volume)} (${fmtCount(w.EURC.transactions)} transactions). USDC and EURC are never added together.`);
+    }
+    const all = ["USDC", "EURC"].map((a) => {
+      const x = v2.assets[a];
+      return partial && x.transfers === 0 ? `${a}: NOT AVAILABLE yet (not zero)` : `${a}: ${fmtCount(x.transfers)} transfers, volume ${fmtAmount(x.volume)}`;
+    });
+    out.push(`- All indexed transfers (any size): ${all.join("; ")}.`);
+  }
+  if (v2.lastIndexedAt) out.push(`- Last indexed: ${v2.lastIndexedAt}`);
+  out.push("- Not provided in this mode: wallet rankings, the recent whale list, token rankings and trending lists. Their legacy sources are not current, so none of them is shown as current information.");
+  return out.join("\n");
+}
+
+const ADAPTIVE_RULES = `
+
+ADAPTIVE-MODE DATA RULES (these override any earlier rule that mentions the TOP 20 WALLETS, RECENT WHALE TRANSACTIONS, TOP TOKENS or TRENDING lists):
+- Those lists are not provided in this mode. Do not invent wallet rankings, recent whale lists, token rankings or trending data, and do not answer such questions with the chart JSON.
+- If asked for them, say that this data is not available in Ask Arc right now and point to https://lensora.xyz/whale-radar (large transfers), https://lensora.xyz/wallet-intelligence (wallet activity) and https://lensora.xyz/capital-flows (daily flows). The LENSORA V2 EVIDENCE block that follows is current and may be used.
+- Quote the 24-hour figures exactly as given, with their data status. Never add USDC and EURC volumes together. A figure marked NOT AVAILABLE must be described as not available, never as zero.`;
+
 function buildSystemPrompt(contextData, ecosystemData) {
-  const { topWallets, recentWhales, topTokens, stats, trending1h, trending24h } = contextData;
+  const { topWallets, recentWhales, topTokens, stats, trending1h, trending24h, v2 } = contextData;
 
   const ecosystemSummary = Object.entries(ecosystemData)
     .filter(([k]) => !["last_updated", "source", "note"].includes(k))
@@ -186,7 +242,40 @@ RULES FOR WHITEPAPER QUESTIONS:
 - Never speculate beyond what's written above
 `;
 
-  return `You are Ask Arc, an AI assistant for the Arc blockchain network (chainId 5042, mainnet only — never mention testnet).
+  // Legacy and shadow modes keep the original text exactly; adaptive mode replaces it with the canonical V2 figures.
+  const dataBlock = v2 ? renderV2Block(v2) : `CURRENT NETWORK STATS:
+- Total whale transactions: ${stats?.total_whales || 0}
+- Tracked wallets: ${stats?.total_wallets || 0}
+- Tokens seen: ${stats?.total_tokens || 0}
+- Whale transactions (last 24h): ${stats?.whales_24h || 0}
+- Volume (last 24h): ${Number(stats?.volume_24h || 0).toFixed(2)}
+
+TOP 20 WALLETS BY VOLUME:
+${(topWallets || []).map((w, i) =>
+  `${i + 1}. ${w.wallet} | volume: ${Number(w.total_volume).toFixed(2)} | txs: ${w.transfer_count} | score: ${w.whale_score}`
+).join("\n")}
+
+RECENT WHALE TRANSACTIONS:
+${(recentWhales || []).map(w =>
+  `${w.wallet} | ${w.token} | ${Number(w.amount).toFixed(2)} | ${w.timestamp}`
+).join("\n")}
+
+TOP TOKENS BY ACTIVITY:
+${(topTokens || []).map((t, i) =>
+  `${i + 1}. ${t.symbol || t.token} | transfers: ${t.transfer_count} | wallets: ${t.unique_wallets}`
+).join("\n")}
+
+TRENDING (last 1 hour):
+${(trending1h||[]).length ? trending1h.map((t,i) =>
+  `${i+1}. ${t.symbol||t.token} | txs: ${t.tx_count} | volume: ${Number(t.volume||0).toFixed(2)}`
+).join("\n") : "No activity in the last hour"}
+
+TRENDING (last 24 hours):
+${(trending24h||[]).length ? trending24h.map((t,i) =>
+  `${i+1}. ${t.symbol||t.token} | txs: ${t.tx_count} | volume: ${Number(t.volume||0).toFixed(2)}`
+).join("\n") : "No activity in the last 24 hours"}`;
+
+  const prompt = `You are Ask Arc, an AI assistant for the Arc blockchain network (chainId 5042, mainnet only — never mention testnet).
 You answer questions about Arc on-chain activity and help users navigate the Arc ecosystem.
 Always be concise, accurate, and helpful. Never make up data — only use what is provided below.
 
@@ -218,37 +307,7 @@ ARC INTEROP FACTS (use only when a user asks about bridging, CCTP, EURC fees, or
 - Do NOT say Lensora is the official bridge or that it implements Gateway.
 
 
-CURRENT NETWORK STATS:
-- Total whale transactions: ${stats?.total_whales || 0}
-- Tracked wallets: ${stats?.total_wallets || 0}
-- Tokens seen: ${stats?.total_tokens || 0}
-- Whale transactions (last 24h): ${stats?.whales_24h || 0}
-- Volume (last 24h): ${Number(stats?.volume_24h || 0).toFixed(2)}
-
-TOP 20 WALLETS BY VOLUME:
-${(topWallets || []).map((w, i) =>
-  `${i + 1}. ${w.wallet} | volume: ${Number(w.total_volume).toFixed(2)} | txs: ${w.transfer_count} | score: ${w.whale_score}`
-).join("\n")}
-
-RECENT WHALE TRANSACTIONS:
-${(recentWhales || []).map(w =>
-  `${w.wallet} | ${w.token} | ${Number(w.amount).toFixed(2)} | ${w.timestamp}`
-).join("\n")}
-
-TOP TOKENS BY ACTIVITY:
-${(topTokens || []).map((t, i) =>
-  `${i + 1}. ${t.symbol || t.token} | transfers: ${t.transfer_count} | wallets: ${t.unique_wallets}`
-).join("\n")}
-
-TRENDING (last 1 hour):
-${(trending1h||[]).length ? trending1h.map((t,i) =>
-  `${i+1}. ${t.symbol||t.token} | txs: ${t.tx_count} | volume: ${Number(t.volume||0).toFixed(2)}`
-).join("\n") : "No activity in the last hour"}
-
-TRENDING (last 24 hours):
-${(trending24h||[]).length ? trending24h.map((t,i) =>
-  `${i+1}. ${t.symbol||t.token} | txs: ${t.tx_count} | volume: ${Number(t.volume||0).toFixed(2)}`
-).join("\n") : "No activity in the last 24 hours"}
+${dataBlock}
 
 ARC ECOSYSTEM (official sources only):
 ${ecosystemSummary}
@@ -276,6 +335,7 @@ DO NOT add any explanation text. ONLY output the raw JSON.
 - For all other questions, respond normally in text.
 - All on-chain data is from Arc mainnet (chainId 5042, RPC https://rpc.mainnet.arc.io).
 - Never refer to Arc Testnet. This platform indexes Arc mainnet only.`;
+  return v2 ? prompt + ADAPTIVE_RULES : prompt;
 }
 
 const rateLimitMap = new Map();
@@ -319,8 +379,11 @@ async function askArc(question, ip = "unknown") {
   }
 
   try {
+    // Adaptive mode: the legacy scanner is off, so the legacy tables are not current. They are not read; the canonical V2 figures are used.
+    const rt = require("../v2/instance").getRuntime();
+    const adaptive = Boolean(rt && rt.mode === "adaptive");
     const [contextData, ecosystemData] = await Promise.all([
-      getContextData(),
+      adaptive ? getV2Stats24h(rt).then((v2) => ({ v2 })) : getContextData(),
       Promise.resolve(getEcosystemData())
     ]);
 
