@@ -1,6 +1,6 @@
 # Lensora
 
-**Stablecoin analytics and security intelligence for Arc**
+**Stablecoin Analytics & Security Intelligence for Arc**
 
 Lensora is an independent, open-source analytics platform that indexes **USDC and EURC activity on Arc Mainnet** and turns it into evidence-based dashboards and a public, read-only API. Every number is derived from observed `Transfer` events, every page says what it does and does not measure, and the API reports its own data coverage and freshness.
 
@@ -69,7 +69,9 @@ A registry of Arc protocols whose **contract addresses come from official docume
 ### Sentinel
 [`/sentinel`](https://lensora.xyz/sentinel) · `GET /api/v2/sentinel/status`, `/alerts`, `/incidents`, `/sources`
 
-Evidence-based security monitoring. Severity (Critical, High, Medium, Informational, Unknown) and confidence (confirmed, high, medium, low) are separate, and every alert records its evidence and can be corrected or revoked with history kept. Sentinel acts on two kinds of input: curated incident records that carry a source URL and evidence transactions, and baseline rules over indexed activity (protocol outflow, mint and burn, fan-out) that are always labelled as "not proof of an incident". Downstream exposure is bounded and marked inferred. **No third-party threat feed is connected**: the external sources that were assessed are blocked (see [`docs/SECURITY_SOURCES.md`](docs/SECURITY_SOURCES.md)) and the shipped curated incident file contains no records. AI can explain an alert (a deterministic explanation is used when AI is not enabled); it cannot create or confirm one.
+Evidence-based security monitoring for USDC and EURC activity on Arc. Severity (Critical, High, Medium, Informational, Unknown) and confidence (confirmed, high, medium, low) are separate, and every alert records its evidence and can be corrected or revoked, with history kept. Sentinel supports two kinds of input: curated incident records, each with a source URL and evidence transactions, and baseline rules over indexed activity (protocol outflow, mint and burn, fan-out), which are always labelled "not proof of an incident". Downstream exposure is bounded and marked inferred. AI can explain an alert (a deterministic explanation is used when AI is not enabled); it cannot create or confirm one.
+
+**Current status:** external threat-intelligence feeds are not connected (the external sources that were assessed are not enabled; see [`docs/SECURITY_SOURCES.md`](docs/SECURITY_SOURCES.md)), and the curated incident dataset is currently empty. Sentinel therefore does not provide live threat intelligence today: its alerts come from the baseline rules over indexed activity, and incident-based alerts depend on verified records, of which none are present yet.
 
 ### Signals
 `GET /api/v2/signals`
