@@ -292,7 +292,8 @@ function buildStory(txRows, tokRows, address) {
   const nOut = Number(usdcOutWei / DIV18) + Number((usdcOutWei % DIV18) * BigInt(1000) / DIV18) / 1000;
 
   const txCount  = goodTxs.length;
-  const tokCount = (tokRows || []).length;
+  const tokUnavailable = tokRows == null;                // unknown, which is not the same as zero transfers
+  const tokCount = tokUnavailable ? null : tokRows.length;
 
   // --- Last 3 flows (most recent first from good txs) ---
   const last3 = goodTxs.slice(0, 3).map(t => ({
@@ -347,6 +348,7 @@ function buildStory(txRows, tokRows, address) {
     eurcNet: eurcIn - eurcOut,
     txCount,
     tokCount,
+    tokUnavailable,
     last3,
     whatChanged
   };
@@ -377,10 +379,10 @@ function renderStory(story, address) {
     ['USDC in (window)',   fmtStoryNum(story.usdcIn)  + ' USDC'],
     ['USDC out (window)',  fmtStoryNum(story.usdcOut) + ' USDC'],
     ['USDC net (window)',  fmtNet(story.usdcNet)      + ' USDC'],
-    ['EURC in (window)',   fmtStoryNum(story.eurcIn)  + ' EURC'],
-    ['EURC out (window)',  fmtStoryNum(story.eurcOut) + ' EURC'],
-    ['EURC net (window)',  fmtNet(story.eurcNet)      + ' EURC'],
-    ['Token transfers',    story.tokCount.toLocaleString()],
+    ['EURC in (window)',   story.tokUnavailable ? 'unavailable' : fmtStoryNum(story.eurcIn)  + ' EURC'],
+    ['EURC out (window)',  story.tokUnavailable ? 'unavailable' : fmtStoryNum(story.eurcOut) + ' EURC'],
+    ['EURC net (window)',  story.tokUnavailable ? 'unavailable' : fmtNet(story.eurcNet)      + ' EURC'],
+    ['Token transfers',    story.tokUnavailable ? 'unavailable' : story.tokCount.toLocaleString()],
     ['Activity trend',     story.whatChanged],
   ];
 
@@ -677,7 +679,7 @@ async function init(){
   // Fallback: api.arc-scan.org via /api/arcscan/txlist
   // Final:    sessionStorage cache
   let txRows  = null;
-  let tokRows = [];
+  let tokRows = null;   // null = the token-transfer request failed (unknown), [] = it succeeded with no transfers
   let explorerWorked = false;
 
   try{
@@ -731,8 +733,17 @@ async function init(){
     else if(hasReceived)       behavior = 'Receiver';
     else                       behavior = 'None';
 
-    const tokCount = tokRows.length;
-    const payload = { txRows, tokRows, tokCount, behavior,
+    // Token transfers can fail on their own (for example an upstream rate limit). That is unknown data, never
+    // "0 transfers": keep the last successful token data, if there is any, and never overwrite it with an empty result.
+    let prevTok = null;
+    try{
+      const rawPrev = sessionStorage.getItem(ssKey(address,'history'));
+      if(rawPrev){ const pp = JSON.parse(rawPrev); if(pp && Array.isArray(pp.tokRows)) prevTok = pp; }
+    }catch(_){}
+    const tokLive  = tokRows !== null;
+    const tokShown = tokLive ? tokRows : (prevTok ? prevTok.tokRows : null);
+    const tokCount = tokShown !== null ? tokShown.length : null;
+    const payload = { txRows, tokRows: tokShown, tokCount, behavior,
                       nativeIn: inWei.toString(), nativeOut: outWei.toString() };
     try{ sessionStorage.setItem(ssKey(address,'history'), JSON.stringify(payload)); }catch(_){}
 
@@ -740,10 +751,18 @@ async function init(){
     set('s-in',  fmtNative18(inWei.toString()));
     set('s-out', fmtNative18(outWei.toString()));
     set('s-txs', txRows.length.toLocaleString());
-    set('s-tok', tokCount.toLocaleString());
-    if(noteEl) noteEl.style.display = 'none';
+    set('s-tok', tokCount !== null ? tokCount.toLocaleString() : '—');
+    if(noteEl){
+      if(tokLive){ noteEl.style.display = 'none'; }
+      else {
+        noteEl.textContent = prevTok
+          ? 'Token transfers are temporarily unavailable. Showing the last loaded token data.'
+          : 'Token transfers are temporarily unavailable.';
+        noteEl.style.display = 'block';
+      }
+    }
     renderRecentTxs(txRows, address, txList, countEl);
-    renderStory(buildStory(txRows, tokRows, address), address);
+    renderStory(buildStory(txRows, tokShown, address), address);
 
   } else {
     // sessionStorage cache
@@ -757,7 +776,7 @@ async function init(){
       set('s-txs', (cached.txRows.length||0).toLocaleString());
       set('s-tok', cached.tokCount != null ? cached.tokCount.toLocaleString() : '—');
       renderRecentTxs(cached.txRows, address, txList, countEl);
-      renderStory(buildStory(cached.txRows, cached.tokRows||[], address), address);
+      renderStory(buildStory(cached.txRows, Array.isArray(cached.tokRows) ? cached.tokRows : null, address), address);
       if(noteEl){ noteEl.textContent = 'Showing last loaded history.'; noteEl.style.display = 'block'; }
     } else {
       if(noteEl){ noteEl.textContent = 'History temporarily unavailable.'; noteEl.style.display = 'block'; }
