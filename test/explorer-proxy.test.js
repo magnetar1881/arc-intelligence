@@ -311,3 +311,155 @@ test("server.js uses the helper and no longer carries its own explorer proxy", (
     assert.ok(!src.includes(gone), `${gone} was removed`);
   }
 });
+
+// ── follow-up to the review of 60eb188: four targeted fixes ──────────────────────────────────────────────────
+
+test("fix 1: an unrecognised status \"0\" answer fails that request only; an explicit rate limit still starts the cooldown", async () => {
+  const odd = { status: "0", message: "Nothing to show for this wallet yet", result: [] };   // wording we do not recognise
+  let reply = ok(odd);
+  const s = await setup({ responder: (u) => (hostOf(u) === "arcscan" ? { status: 500, body: null } : reply) });
+  try {
+    const a = await s.get(tx(A1));
+    assert.equal(a.status, 503); assert.equal(a.json.error, "explorer_unavailable");
+    assert.equal(s.proxy.cooldownLeft("explorer"), 0, "no shared cooldown for an unrecognised status 0");
+    reply = ok();                                        // a different wallet is served at once: nothing was frozen
+    const before = s.calls.length;
+    const b = await s.get(tx(A2));
+    assert.equal(b.status, 200); assert.deepEqual(b.json, GOOD); assert.equal(s.calls.length, before + 1);
+    reply = ok(odd);
+    const t = await s.get(tt(A1));                       // the same for token transfers
+    assert.equal(t.status, 503); assert.equal(s.proxy.cooldownLeft("explorer"), 0);
+    reply = ok();
+    assert.deepEqual((await s.get(tt(A1))).json, GOOD, "the failed answer was not cached");
+    reply = ok(odd);
+    const h = await s.get(tokens(A1));                   // holdings: explorer odd, fallback down
+    assert.equal(h.status, 503); assert.equal(s.proxy.cooldownLeft("explorer"), 0);
+    assert.ok(s.logs.some((l) => /unrecognised message.*no cooldown/.test(l)), "it is logged, without a cooldown");
+    assert.ok(!s.logs.some((l) => /https?:|0x/.test(l)), "no URL or address in the log");
+
+    reply = ok({ status: "0", message: "NOTOK", result: "Max rate limit reached" });   // explicitly a rate limit: unchanged
+    const lim = await s.get(tx("0x" + "33".repeat(20)));
+    assert.equal(lim.status, 503); assert.equal(lim.json.error, "explorer_rate_limited");
+    assert.equal(s.proxy.cooldownLeft("explorer"), 15_000);
+    const callsNow = s.calls.length;
+    await s.get(tx("0x" + "44".repeat(20)));
+    assert.equal(s.calls.length, callsNow, "an explicit rate limit still blocks every route and address");
+
+    s.advance(16_000);
+    reply = ok({ status: "1", message: "OK", result: "not-a-list" });                   // a malformed non-status-0 answer: unchanged
+    assert.equal((await s.get(tx("0x" + "55".repeat(20)))).status, 503);
+    assert.equal(s.proxy.cooldownLeft("explorer"), 30_000);
+  } finally { s.close(); }
+});
+
+test("fix 2: a longer upstream Retry-After extends a running cooldown without raising the fallback level", async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const a1 = A1.slice(2), a2 = A2.slice(2);
+  // A failing first (network error, fallback step 1), then a 429 with a longer Retry-After while the cooldown runs.
+  let mode = "burst";
+  const s = await setup({ responder: async (u) => {
+    if (mode !== "burst") return new Error("down");
+    if (u.includes(a1)) { await wait(5); return new Error("down"); }
+    await wait(30); return { status: 429, retryAfter: "240", body: null };
+  } });
+  try {
+    await Promise.all([s.get(tx(A1)), s.get(tx(A2))]);
+    assert.equal(s.proxy.cooldownLeft("explorer"), 240_000, "the later, longer Retry-After was respected");
+    const r = await s.get(tx("0x" + "33".repeat(20)));
+    assert.equal(r.headers.get("retry-after"), "240"); assert.equal(r.json.error, "explorer_rate_limited");
+    s.advance(240_001); mode = "down";
+    await s.get(tx("0x" + "44".repeat(20)));
+    assert.equal(s.proxy.cooldownLeft("explorer"), 30_000, "the extension did not raise the fallback level (one failure so far, so step 2)");
+  } finally { s.close(); }
+
+  // A shorter Retry-After never shortens a cooldown that is already running.
+  const s2 = await setup({ responder: async (u) => {
+    if (u.includes(a1)) { await wait(5); return { status: 429, retryAfter: "120", body: null }; }
+    await wait(30); return { status: 429, retryAfter: "5", body: null };
+  } });
+  try {
+    await Promise.all([s2.get(tx(A1)), s2.get(tx(A2))]);
+    assert.equal(s2.proxy.cooldownLeft("explorer"), 120_000);
+  } finally { s2.close(); }
+});
+
+test("fix 3: Retry-After accepts only whole seconds or an HTTP date in GMT; anything else uses the fallback cooldown", async () => {
+  const now = Date.parse("2026-12-22T10:00:00Z");
+  const valid = {
+    "30": 30_000, "0": 0, "007": 7_000, " 12 ": 12_000,
+    "Tue, 22 Dec 2026 10:00:20 GMT": 20_000, "Tuesday, 22-Dec-26 10:00:20 GMT": 20_000, "Tue, 22 Dec 2026 09:00:00 GMT": 0,
+  };
+  for (const [v, ms] of Object.entries(valid)) assert.equal(parseRetryAfter(v, now), ms, JSON.stringify(v));
+  for (const v of ["1.5", "-5", "1,5", "2 3", "30s", "", "  ", "soon", "2 3 GMT", "Tue, 22 Dec 2026 10:00:20",
+    "Tue, 22 Dec 2026 10:00:20 UTC", "Tue, 22 Dec 2026 10:00:20 +0000", "Tue, 99 Dec 2026 10:00:20 GMT", "Sun Nov  6 08:49:37 1994"]) {
+    assert.equal(parseRetryAfter(v, now), null, `invalid: ${JSON.stringify(v)}`);
+  }
+  assert.equal(parseRetryAfter(null, now), null); assert.equal(parseRetryAfter(undefined, now), null);
+  assert.equal(parseRetryAfter(["30", "40"], now), 30_000, "the first value of a repeated header");
+
+  // Through the proxy: an invalid header falls back to the ladder, it is not turned into the 1 s floor.
+  let header = "1.5";
+  const s = await setup({ responder: () => ({ status: 429, retryAfter: header, body: null }) });
+  try {
+    await s.get(tx(A1));
+    assert.equal(s.proxy.cooldownLeft("explorer"), 15_000, "fallback step 1, not 1 s");
+    s.advance(15_001); header = "30s";
+    await s.get(tx(A2));
+    assert.equal(s.proxy.cooldownLeft("explorer"), 30_000, "fallback step 2");
+    s.advance(30_001); header = "20";
+    await s.get(tx("0x" + "33".repeat(20)));
+    assert.equal(s.proxy.cooldownLeft("explorer"), 20_000, "a valid header is still honoured");
+  } finally { s.close(); }
+});
+
+test("fix 4: the Retry-After sent to the client is the cooldown actually left (stale too old, combined token errors)", async () => {
+  // Stale entry older than six hours while the host cools down.
+  let reply = ok();
+  const s = await setup({ responder: () => reply });
+  try {
+    await s.get(tx(A1));
+    s.advance(6 * 3_600_000 + 1_000);
+    reply = { status: 429, retryAfter: "120", body: null };
+    const first = await s.get(tx(A1));
+    assert.equal(first.status, 503); assert.equal(first.json.error, "explorer_rate_limited");
+    assert.equal(first.headers.get("x-lensora-data"), null, "a too-old stale response is not served");
+    assert.equal(first.headers.get("retry-after"), "120");
+    s.advance(30_000); const calls = s.calls.length;
+    const second = await s.get(tx(A1));
+    assert.equal(second.headers.get("retry-after"), "90", "it counts down with the real cooldown, not a fixed 15");
+    assert.equal(second.json.retryAfterSec, 90); assert.equal(s.calls.length, calls, "and nothing reached the upstream");
+  } finally { s.close(); }
+
+  // Too old with no cooldown running: the generic first step.
+  reply = ok();
+  const s1 = await setup({ responder: () => reply });
+  try {
+    await s1.get(tx(A1)); s1.advance(7 * 3_600_000);
+    reply = { status: 404, body: null };
+    const r = await s1.get(tx(A1));
+    assert.equal(r.status, 503); assert.equal(r.json.error, "explorer_unavailable"); assert.equal(r.headers.get("retry-after"), "15");
+  } finally { s1.close(); }
+
+  // Token route, both sources cooling: the time left until the earliest one may be asked again.
+  const route = { explorer: { status: 429, retryAfter: "120", body: null }, arcscan: { status: 429, retryAfter: "40", body: null } };
+  const s2 = await setup({ responder: (u) => route[hostOf(u)] });
+  try {
+    const a = await s2.get(tokens(A1));
+    assert.equal(a.status, 503); assert.equal(a.headers.get("retry-after"), "40");
+    s2.advance(10_000); const calls = s2.calls.length;
+    const b = await s2.get(tokens(A2));
+    assert.equal(b.headers.get("retry-after"), "30", "the actual remaining time, not the hint stored when the error was created");
+    assert.equal(s2.calls.length, calls);
+    assert.ok(!/0x|https?:/.test(a.text + b.text), "no address or URL in the error");
+    s2.advance(31_000); route.arcscan = ok([{ symbol: "EURC", address: "0xdef", value: "9" }]);
+    assert.equal((await s2.get(tokens("0x" + "33".repeat(20)))).status, 200, "the fallback source answers once its own cooldown is over");
+  } finally { s2.close(); }
+
+  // Token route, one source cooling and the other failing without a cooldown: the generic hint, not the long cooldown.
+  const route3 = { explorer: { status: 429, retryAfter: "120", body: null }, arcscan: { status: 404, body: null } };
+  const s3 = await setup({ responder: (u) => route3[hostOf(u)] });
+  try {
+    const r = await s3.get(tokens(A1));
+    assert.equal(r.status, 503); assert.equal(r.headers.get("retry-after"), "15");
+  } finally { s3.close(); }
+});

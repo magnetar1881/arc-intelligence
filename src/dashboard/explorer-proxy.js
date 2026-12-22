@@ -49,13 +49,20 @@ class UpstreamError extends Error {
   }
 }
 
-// Retry-After: delay in seconds, or an HTTP date. Returns milliseconds or null.
+// Retry-After: whole seconds, or an HTTP date written in GMT. Anything else is invalid and returns null, so the
+// caller falls back to its own cooldown (Date.parse alone is far too lenient: it reads "1.5" or "2 3" as dates).
+const MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
+const HTTP_DATE_IMF = new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \\d{2} (?:${MONTHS}) \\d{4} \\d{2}:\\d{2}:\\d{2} GMT$`, "i");
+const HTTP_DATE_RFC850 = new RegExp(`^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \\d{2}-(?:${MONTHS})-\\d{2} \\d{2}:\\d{2}:\\d{2} GMT$`, "i");
 function parseRetryAfter(value, now = Date.now()) {
   if (value == null) return null;
   const s = String(Array.isArray(value) ? value[0] : value).trim();
   if (/^\d+$/.test(s)) return Number(s) * 1000;
-  const t = Date.parse(s);
-  return Number.isFinite(t) ? Math.max(0, t - now) : null;
+  if (HTTP_DATE_IMF.test(s) || HTTP_DATE_RFC850.test(s)) {
+    const t = Date.parse(s);
+    if (Number.isFinite(t)) return Math.max(0, t - now);
+  }
+  return null;
 }
 
 // One HTTPS GET. The body is only parsed for a 200, so a 429 with an HTML page is still a 429.
@@ -127,12 +134,21 @@ function createExplorerProxy(opts = {}) {
   }
   function trip(host, reason, retryAfterMs, what) {
     const h = hosts.get(host) || { until: 0, streak: 0, reason };
-    if (now() < h.until) return h.until - now();          // already cooling: concurrent failures do not escalate
+    const bounded = retryAfterMs != null
+      ? Math.min(Math.max(retryAfterMs, cfg.minRetryAfterMs), cfg.maxRetryAfterMs)
+      : null;
+    if (now() < h.until) {
+      // Already cooling: concurrent failures do not escalate the fallback level, but a valid upstream Retry-After
+      // that ends later still counts, otherwise it would be ignored and the upstream asked again too early.
+      if (bounded != null && now() + bounded > h.until) {
+        h.until = now() + bounded; h.reason = reason;
+        note(`${host}:${reason}`, `${host} ${what}; cooldown extended to ${Math.round(bounded / 1000)}s (upstream Retry-After)`);
+      }
+      return h.until - now();
+    }
     h.streak += 1;
     const ladder = cfg.cooldownLadderMs;
-    const ms = retryAfterMs != null
-      ? Math.min(Math.max(retryAfterMs, cfg.minRetryAfterMs), cfg.maxRetryAfterMs)
-      : ladder[Math.min(h.streak - 1, ladder.length - 1)];
+    const ms = bounded != null ? bounded : ladder[Math.min(h.streak - 1, ladder.length - 1)];
     h.until = now() + ms; h.reason = reason; hosts.set(host, h);
     note(`${host}:${reason}`, `${host} ${what}; cooling down for ${Math.round(ms / 1000)}s `
       + `(${retryAfterMs != null ? "upstream Retry-After" : "fallback"}, failures in a row: ${h.streak})`);
@@ -174,8 +190,14 @@ function createExplorerProxy(opts = {}) {
       if (body.result.length === 0 && EMPTY_OK.test(message)) return;
     }
     const limited = RATE_LIMIT_TEXT.test(message) || RATE_LIMIT_TEXT.test(resultText);
-    throw new UpstreamError(limited ? "rate_limited" : "unavailable",
-      trip(host, limited ? "rate_limited" : "unavailable", null, limited ? "reported a rate limit in its answer" : "returned an unusable answer"));
+    if (limited) throw new UpstreamError("rate_limited", trip(host, "rate_limited", null, "reported a rate limit in its answer"));
+    if (body && typeof body === "object" && String(body.status) === "0") {
+      // A status "0" answer we do not recognise (possibly a valid empty result worded differently) is not evidence that
+      // the host is struggling: fail this request only. It is never cached and never turned into an empty result.
+      note(`${host}:unrecognised`, `${host} answered status 0 with an unrecognised message; this request failed, no cooldown`);
+      throw new UpstreamError("unavailable", cfg.cooldownLadderMs[0], "unrecognised status 0");
+    }
+    throw new UpstreamError("unavailable", trip(host, "unavailable", null, "returned an unusable answer"));
   }
 
   async function accountList(host, base, action, address) {
@@ -229,19 +251,34 @@ function createExplorerProxy(opts = {}) {
     }
   }
 
-  function sendUnavailable(res, err) {
+  // When every source a route can use is cooling down, the client is told the time left until the earliest one may be
+  // asked again; otherwise the error's own hint (or the first fallback step) is used, since a retry could go through.
+  function retryHintMs(hostList, err) {
+    const lefts = hostList.map(cooldownLeft);
+    if (lefts.length && lefts.every((l) => l > 0)) return Math.min(...lefts);
+    return err instanceof UpstreamError && Number.isFinite(err.retryAfterMs) && err.retryAfterMs > 0
+      ? err.retryAfterMs : cfg.cooldownLadderMs[0];
+  }
+  function kindFor(hostList) {
+    const cooling = hostList.filter((h) => cooldownLeft(h) > 0);
+    if (!cooling.length || cooling.length < hostList.length) return "unavailable";
+    const earliest = cooling.reduce((a, b) => (cooldownLeft(a) <= cooldownLeft(b) ? a : b));
+    return hosts.get(earliest).reason;
+  }
+
+  function sendUnavailable(res, err, hostList) {
     const kind = err instanceof UpstreamError ? err.kind : "unavailable";
-    const ms = err instanceof UpstreamError && Number.isFinite(err.retryAfterMs) ? err.retryAfterMs : cfg.cooldownLadderMs[0];
+    const ms = retryHintMs(hostList, err);
     const secs = Math.max(1, Math.min(Math.ceil(cfg.maxRetryAfterMs / 1000), Math.ceil(ms / 1000)));
     res.set("Retry-After", String(secs));
     return res.status(503).json({ error: kind === "rate_limited" ? "explorer_rate_limited" : "explorer_unavailable", retryAfterSec: secs });
   }
 
-  async function serve(res, key, loader) {
+  async function serve(res, key, hostList, loader) {
     try {
       const r = await cache.getOrLoad(key, loader, { ttlMs: cfg.ttlMs, allowStale: true });
       if (r.stale) {
-        if (r.ageMs > cfg.maxStaleMs) throw new UpstreamError("unavailable", cfg.cooldownLadderMs[0], "stale too old");
+        if (r.ageMs > cfg.maxStaleMs) throw new UpstreamError(kindFor(hostList), null, "stale too old");
         res.set("X-Lensora-Data", "stale");
         res.set("Age", String(Math.floor(r.ageMs / 1000)));
         note("stale", "served a stale cached response while the upstream is failing");
@@ -249,15 +286,15 @@ function createExplorerProxy(opts = {}) {
       return res.json(r.value);
     } catch (err) {
       if (!(err instanceof UpstreamError)) note("internal", `unexpected error (${(err && err.name) || "Error"})`);
-      return sendUnavailable(res, err);
+      return sendUnavailable(res, err, hostList);
     }
   }
 
   return {
-    txlist: (res, address) => serve(res, `explorer:txlist:${address}`, () => accountList("explorer", EXPLORER_BASE, "txlist", address)),
-    tokentx: (res, address) => serve(res, `explorer:tokentx:${address}`, () => accountList("explorer", EXPLORER_BASE, "tokentx", address)),
-    arcscanTxlist: (res, address) => serve(res, `arcscan:txlist:${address}`, () => accountList("arcscan", ARCSCAN_BASE, "txlist", address)),
-    tokens: (res, address) => serve(res, `tokens:${address}`, () => tokenHoldings(address)),
+    txlist: (res, address) => serve(res, `explorer:txlist:${address}`, ["explorer"], () => accountList("explorer", EXPLORER_BASE, "txlist", address)),
+    tokentx: (res, address) => serve(res, `explorer:tokentx:${address}`, ["explorer"], () => accountList("explorer", EXPLORER_BASE, "tokentx", address)),
+    arcscanTxlist: (res, address) => serve(res, `arcscan:txlist:${address}`, ["arcscan"], () => accountList("arcscan", ARCSCAN_BASE, "txlist", address)),
+    tokens: (res, address) => serve(res, `tokens:${address}`, ["explorer", "arcscan"], () => tokenHoldings(address)),
     cooldownLeft,
     stats: () => ({ cache: cache.stats(), cooling: [...hosts.keys()].filter((h) => cooldownLeft(h) > 0) }),
   };
