@@ -35,7 +35,7 @@ class Elem {
 function textOf(e) { return [e._text, ...e.children.map(textOf)].join(" "); }
 
 // Runs the page script once. `net` maps a proxy path to { ok, body } (anything missing answers 503).
-async function runPage({ net, session = {} }) {
+async function runPage({ net, session = {}, wait = true }) {
   const ids = new Set([...HTML.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
   const els = new Map();
   const storage = new Map(Object.entries(session));
@@ -45,26 +45,34 @@ async function runPage({ net, session = {} }) {
     createElement: (t) => new Elem(t), createTextNode: (t) => { const e = new Elem("#text"); e.textContent = t; return e; },
     querySelector: () => new Elem(), querySelectorAll: () => [], addEventListener() {}, body: new Elem("body"), title: "",
   };
-  const fetch = async (url) => {
+  const fetch = async (url, opts = {}) => {
     const u = String(url); calls.push(u);
     const key = Object.keys(net).find((k) => u.startsWith(k));
     const r = key ? net[key] : { ok: false, body: {} };
+    // hang: the request never answers. By default it ends when the page aborts it, hang: "ignore-abort" never ends.
+    if (r.hang) {
+      return new Promise((_, reject) => {
+        if (r.hang !== "ignore-abort" && opts.signal) opts.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    }
     return { ok: r.ok, status: r.ok ? 200 : 503, json: async () => r.body, text: async () => JSON.stringify(r.body) };
   };
   const script = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("async function init"));
   const patched = script.replace(/\ninit\(\);\s*$/, "\nwindow.__initDone = init();");
   assert.notEqual(patched, script, "the page's init() call was found");
   const ctx = vm.createContext({
-    document, fetch, console, URL, Intl, BigInt, Date, Math, JSON, Promise, Number, String, Array, Object, parseInt, parseFloat, isFinite, setTimeout, clearTimeout,
+    document, fetch, console, URL, Intl, BigInt, Date, Math, JSON, Promise, Number, String, Array, Object, parseInt, parseFloat, isFinite, clearTimeout, AbortController,
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 25)),   // the page's 8 s and 20 s limits, shortened for the test
     window: { location: { pathname: "/wallets/" + ADDR, search: "", origin: "https://lensora.test", href: "https://lensora.test/wallets/" + ADDR }, addEventListener() {} },
     location: { pathname: "/wallets/" + ADDR, search: "" },
     sessionStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) },
     navigator: { clipboard: { writeText: async () => {} } },
   });
   vm.runInContext(patched, ctx);
-  await ctx.window.__initDone;
+  const done = ctx.window.__initDone;
+  if (wait) await done;
   const text = (id) => (els.get(id) ? els.get(id).textContent : null);
-  return { text, textOf: (id) => (els.get(id) ? textOf(els.get(id)) : ""), display: (id) => els.get(id) && els.get(id).style.display, storage, calls };
+  return { text, textOf: (id) => (els.get(id) ? textOf(els.get(id)) : ""), display: (id) => els.get(id) && els.get(id).style.display, storage, calls, done };
 }
 
 const TX_OK = { "/api/explorer/txlist": { ok: true, body: { status: "1", message: "OK", result: TX_ROWS } } };
@@ -124,4 +132,43 @@ test("the transaction fallback and the last-loaded path are unchanged", async ()
   assert.equal(cached.text("s-tok"), "—");
   assert.equal(cached.text("s-partial-note"), "Showing last loaded history.");
   assert.match(cached.textOf("story-body"), /Token transfers\s+unavailable/);
+});
+
+// ── the wallet summary call (/api/wallet/:addr) must not hold the page in its loading state ──
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TOK_OK = { "/api/explorer/tokentx": { ok: true, body: { status: "1", message: "OK", result: TOK_ROWS } } };
+
+test("a summary request that never answers does not block the history, token and story sections", async () => {
+  const p = await runPage({ wait: false, net: { "/api/wallet/": { hang: "ignore-abort" }, ...TX_OK, ...TOK_OK } });
+  await sleep(120);                                         // the rest of the page must not wait for the summary
+  assert.equal(p.text("s-txs"), "2", "transactions rendered while the summary is still pending");
+  assert.equal(p.text("s-tok"), "3");
+  assert.match(p.textOf("story-body"), /USDC in \(window\)\s+2\.00 USDC/);
+  assert.ok(p.textOf("tx-list").length > 0 && !/skeleton/.test(p.textOf("tx-list")), "the transaction list left its placeholder");
+  assert.equal(p.text("s-sent"), null, "the summary figure is left alone: the static dash of the page stays, never a 0");
+});
+
+test("a summary request that outlives its limit is aborted: dashes, and the page still finishes", async () => {
+  const p = await runPage({ net: { "/api/wallet/": { hang: true }, ...TX_OK, ...TOK_OK } });   // runPage waits for init to finish
+  assert.equal(p.text("s-score"), "—"); assert.equal(p.text("s-sent"), null, "left at the page's static dash, not 0");
+  assert.equal(p.text("s-txs"), "2"); assert.equal(p.text("s-tok"), "3");
+});
+
+test("an unknown nonce (null) is a dash, a real zero stays 0", async () => {
+  const show = async (txCountFrom) => (await runPage({ net: { "/api/wallet/": { ok: true, body: { wallet: ADDR, chainId: 5042, txCountFrom, whaleScore: 1.5, inWhaleIndex: true } }, ...TX_OK, ...TOK_OK } })).text("s-sent");
+  assert.equal(await show(null), "—", "unknown is not 0");
+  assert.equal(await show(0), "0", "a wallet that really sent nothing");
+  assert.equal(await show(12345), "12,345");
+  const p = await runPage({ net: { "/api/wallet/": { ok: true, body: { txCountFrom: 3, whaleScore: 1.5, inWhaleIndex: true } }, ...TX_OK, ...TOK_OK } });
+  assert.equal(p.text("s-score"), "1.50"); assert.equal(p.text("s-whale"), "Yes");
+});
+
+test("every data request of the pages is time-limited, and the home page treats null as unknown", () => {
+  const page = HTML;
+  for (const call of ["fetchT('/api/wallet/'", "fetchT(PROXY_TX_URL(address)", "fetchT(PROXY_TOK_URL(address)", "fetchT(ARCSCAN_TX_URL(address)",
+    "fetchT('/api/explorer/tokens?address='", "fetchT('/api/wallets/'"]) assert.ok(page.includes(call), call);
+  assert.ok(!/\bawait fetch\('\/api\/(wallet|wallets|explorer|arcscan)/.test(page), "no unbounded data request is left in init()");
+  const home = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  assert.ok(home.includes("txCountFrom!=null") && !home.includes("(d.txCountFrom||0)"), "the home page no longer turns an unknown nonce into 0");
+  assert.ok(/AbortController\(\); setTimeout\(\(\)=>ctl\.abort\(\),8000\)/.test(home), "and its wallet call is bounded");
 });

@@ -553,6 +553,10 @@ function renderPortfolio(tokens, noteEl, listEl) {
 
 // sessionStorage keys
 function ssKey(addr, kind){ return 'lensora_wallet_' + kind + '_' + addr; }
+// fetch with a hard time limit (it also covers reading the body). A request that never answers must not keep the
+// page in its loading state: it fails after `ms` and the section shows its fallback.
+const SUMMARY_FETCH_MS = 8000, PAGE_FETCH_MS = 20000;
+function fetchT(url, ms){ const ctl = new AbortController(); setTimeout(() => ctl.abort(), ms); return fetch(url, { signal: ctl.signal }); }
 
 function shortFromTo(from, to){
   const sh = a => a ? a.slice(0,6)+'…'+a.slice(-4) : '—';
@@ -663,16 +667,20 @@ async function init(){
   const noteEl   = document.getElementById('s-partial-note');
 
   // ── 1. Server: nonce + whaleScore + inWhaleIndex ──
-  try{
-    const r = await fetch('/api/wallet/' + address);
-    const d = await r.json();
-    if(!r.ok){ set('s-score','—'); }
-    else{
-      set('s-score',  d.whaleScore != null ? Number(d.whaleScore).toFixed(2) : 'n/a');
-      set('s-sent',   (d.txCountFrom||0).toLocaleString());
-      set('s-whale',  d.inWhaleIndex ? 'Yes' : 'No');
-    }
-  }catch(_){ set('s-score','—'); }
+  // Started here but not awaited: the history, tokens and whale sections below do not wait for it, and it gives up after
+  // SUMMARY_FETCH_MS. An unknown nonce (null) is shown as a dash, never as 0.
+  const summaryDone = (async () => {
+    try{
+      const r = await fetchT('/api/wallet/' + address, SUMMARY_FETCH_MS);
+      const d = await r.json();
+      if(!r.ok){ set('s-score','—'); }
+      else{
+        set('s-score',  d.whaleScore != null ? Number(d.whaleScore).toFixed(2) : 'n/a');
+        set('s-sent',   d.txCountFrom != null ? Number(d.txCountFrom).toLocaleString() : '—');
+        set('s-whale',  d.inWhaleIndex ? 'Yes' : 'No');
+      }
+    }catch(_){ set('s-score','—'); }
+  })();
 
   // ── 2. Explorer proxy with arc-scan fallback ──
   // Primary:  explorer.arc.io via /api/explorer/txlist + tokentx
@@ -685,8 +693,8 @@ async function init(){
   try{
     // Primary
     const [txResp, tokResp] = await Promise.allSettled([
-      fetch(PROXY_TX_URL(address)),
-      fetch(PROXY_TOK_URL(address))
+      fetchT(PROXY_TX_URL(address), PAGE_FETCH_MS),
+      fetchT(PROXY_TOK_URL(address), PAGE_FETCH_MS)
     ]);
     if(txResp.status === 'fulfilled' && txResp.value.ok){
       const body = await txResp.value.json();
@@ -701,7 +709,7 @@ async function init(){
     // arc-scan fallback if primary txRows null
     if(txRows === null){
       try{
-        const fb = await fetch(ARCSCAN_TX_URL(address));
+        const fb = await fetchT(ARCSCAN_TX_URL(address), PAGE_FETCH_MS);
         if(fb.ok){
           const fbBody = await fb.json();
           if(fbBody && Array.isArray(fbBody.result))   txRows = fbBody.result;
@@ -800,7 +808,7 @@ async function init(){
     let portTokens = null;
 
     try {
-      const pr = await fetch('/api/explorer/tokens?address=' + address);
+      const pr = await fetchT('/api/explorer/tokens?address=' + address, PAGE_FETCH_MS);
       if (pr.ok) {
         const pd = await pr.json();
         if (Array.isArray(pd) && pd.length >= 0) {
@@ -823,8 +831,9 @@ async function init(){
   }
 
   // ── 4. Whale index history (scanner, 100k+ USDC/EURC only) ──
+  await summaryDone;      // already bounded by SUMMARY_FETCH_MS; it never rejects
   try{
-    const r2 = await fetch('/api/wallets/' + address);
+    const r2 = await fetchT('/api/wallets/' + address, PAGE_FETCH_MS);
     const d2 = await r2.json();
     const txs = d2.transactions || [];
     const whaleTxList = document.getElementById('whale-tx-list');
