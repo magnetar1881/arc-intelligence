@@ -950,62 +950,18 @@ app.get("/api/v1/wallet/:address/label", async (req, res) => {
 // /api/explorer/tokentx — server-side proxy to explorer.arc.io tokentx
 // Does NOT write to whales table.
 // ========================
-const { ethers } = require("ethers");
 
 // The explorer and arc-scan proxies (txlist, tokentx, tokens) live in ./explorer-proxy.js:
 // cached, coalesced, stale-on-error, one shared cooldown per upstream, 429 answered as 503.
 const { createExplorerProxy, registerExplorerRoutes } = require("./explorer-proxy");
 registerExplorerRoutes(app, createExplorerProxy());
 
-// Memory cache: address (lowercase) → { ts, data }
-const walletCache = new Map();
-const WALLET_CACHE_TTL_MS = 30_000; // 30 s
-
-app.get("/api/wallet/:addr", async (req, res) => {
-  const raw = String(req.params.addr || "").trim().toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(raw)) {
-    return res.status(400).json({ error: "Invalid address: must be 0x + 40 hex chars" });
-  }
-
-  // Cache hit
-  const cached = walletCache.get(raw);
-  if (cached && Date.now() - cached.ts < WALLET_CACHE_TTL_MS) {
-    return res.json(cached.data);
-  }
-
-  // ── Nonce (txCountFrom) via RPC ──
-  let txCountFrom = 0;
-  try {
-    const rpcUrl = process.env.RPC_URL || "https://rpc.mainnet.arc.io";
-    const provider = new ethers.JsonRpcProvider(rpcUrl);
-    txCountFrom = await provider.getTransactionCount(raw);
-  } catch (_) { /* RPC unreachable — return 0 */ }
-
-  // ── Whale index lookup (read-only, never writes) ──
-  let whaleScore = null;
-  let inWhaleIndex = false;
-  const walletRow = await new Promise((resolve) => {
-    db.get(
-      `SELECT whale_score FROM wallets WHERE lower(wallet) = ?`,
-      [raw],
-      (err, row) => resolve(err ? null : (row || null))
-    );
-  });
-  if (walletRow) {
-    inWhaleIndex = true;
-    whaleScore = walletRow.whale_score != null ? walletRow.whale_score : null;
-  }
-
-  const data = {
-    wallet:      raw,
-    chainId:     5042,
-    txCountFrom,
-    whaleScore,
-    inWhaleIndex
-  };
-
-  walletCache.set(raw, { ts: Date.now(), data });
-  res.json(data);
+// /api/wallet/:addr (nonce via RPC, whale score, whale index): see ./wallet-summary.js. One shared provider with a
+// static network and a short timeout; an unknown nonce is null, never 0 and never cached.
+const { createNonceReader, registerWalletSummaryRoute } = require("./wallet-summary");
+registerWalletSummaryRoute(app, {
+  db,
+  readNonce: createNonceReader({ rpcUrl: process.env.RPC_URL || "https://rpc.mainnet.arc.io" }),
 });
 
 // ARC-SCAN FALLBACK PROXY (/api/arcscan/txlist): registered above by ./explorer-proxy.js

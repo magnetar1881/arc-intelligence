@@ -1170,9 +1170,10 @@ async function loadMyWallet(address){
 
   // ── 1. Server: nonce + whaleScore + inWhaleIndex ──
   try{
-    const d=await fetch('/api/wallet/'+addr).then(r=>r.json());
+    const ctl=new AbortController(); setTimeout(()=>ctl.abort(),8000);   // never wait on this call for ever
+    const d=await fetch('/api/wallet/'+addr,{signal:ctl.signal}).then(r=>r.json());
     set('mw-score', d.whaleScore!=null?Number(d.whaleScore).toFixed(2):'n/a');
-    set('mw-sent',  (d.txCountFrom||0).toLocaleString());
+    set('mw-sent',  d.txCountFrom!=null?Number(d.txCountFrom).toLocaleString():'—');   // null = unknown, not 0
     set('mw-whale', d.inWhaleIndex?'Yes':'No');
   }catch(_){ set('mw-score','—'); set('mw-sent','—'); set('mw-whale','—'); }
 
