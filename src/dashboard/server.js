@@ -406,7 +406,7 @@ app.get("/send", (req, res) => {
 // timestamp column is stored as "YYYY-MM-DD HH:MM:SS" (SQLite CURRENT_TIMESTAMP, UTC).
 // date(timestamp) works directly — no T/Z stripping needed.
 // Volume uses MAX(amount) GROUP BY txHash to avoid double-counting IN+OUT legs.
-app.get("/api/daily", (req, res) => {
+app.get("/api/daily", async (req, res) => {
   const rawDate = String(req.query.date || "").trim();
   // Default to today UTC
   const dateStr = rawDate || new Date().toISOString().slice(0, 10);
@@ -418,6 +418,19 @@ app.get("/api/daily", (req, res) => {
   const parsed = new Date(dateStr + "T00:00:00Z");
   if (isNaN(parsed.getTime())) {
     return res.status(400).json({ error: "invalid date" });
+  }
+
+  // Adaptive mode: the legacy `whales` table is no longer written, so V2 serves every date it has coverage evidence for.
+  // Only a date V2 knows nothing about (null) falls through to the legacy queries below. One date, one source.
+  if (v2Runtime && v2Runtime.mode === "adaptive" && v2Runtime.store) {
+    try {
+      const legacy = await require("../v2/legacy-handle").get(v2Runtime);
+      const report = await require("../v2/daily-report").dailyReportV2(v2Runtime.store, legacy, dateStr);
+      if (report) return res.json(report);
+    } catch (e) {
+      console.error("daily v2 error:", e.message);
+      return res.status(500).json({ error: "daily_report_unavailable" });
+    }
   }
 
   // Helper: compact number formatter (matches front-end fmt())
