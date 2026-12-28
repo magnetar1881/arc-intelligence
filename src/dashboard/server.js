@@ -272,8 +272,21 @@ app.get("/api/intel", (_req, res) => {
 // ========================
 // API: digest (son N saat)
 // ========================
-app.get("/api/digest", (req, res) => {
+app.get("/api/digest", async (req, res) => {
   const hours = Math.min(parseInt(req.query.hours) || 24, 168);
+  // Adaptive mode: whale transfers per asset from V2, each transfer counted once (same row shape; status in X-Lensora-* headers).
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    const boards = require("../v2/home-boards");
+    try {
+      const r = await require("../v2/intel-views").digestV2(v2Runtime, hours);
+      boards.statusHeaders(res, r);
+      return res.json(r.rows);
+    } catch (e) {
+      console.error("digest (v2):", e.message);
+      boards.statusHeaders(res, { status: "unavailable", reason: "the V2 statistics could not be computed" });
+      return res.json([]);
+    }
+  }
   db.all(
     `SELECT token, COUNT(*) as count, SUM(amount) as volume
      FROM whales
@@ -315,6 +328,13 @@ app.get("/api/ecosystem/adoption", (req, res) => {
 // ========================
 app.get("/api/anomalies", async (req, res) => {
   const hours = Math.min(parseInt(req.query.hours) || 24, 168);
+  // Adaptive mode: whale transfers of the window from V2 (same row shape; status in the body).
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    try { return res.json(await require("../v2/intel-views").anomaliesV2(v2Runtime, hours)); } catch (e) {
+      console.error("anomalies (v2):", e.message);
+      return res.json({ hours, count: null, anomalies: [], source: "v2", status: "unavailable", status_reason: "the V2 statistics could not be computed" });
+    }
+  }
   try {
     const rows = await getAnomalies(hours);
     res.json({ hours, count: rows.length, anomalies: rows });
@@ -326,8 +346,21 @@ app.get("/api/anomalies", async (req, res) => {
 // ========================
 // API: Smart Money
 // ========================
-app.get("/api/smart-money", (req, res) => {
+app.get("/api/smart-money", async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit) || 50, 200);
+  // Adaptive mode: the legacy `wallets` table is frozen; the ranking comes from the V2 wallet statistics (same row shape).
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    const boards = require("../v2/home-boards");
+    try {
+      const r = await require("../v2/intel-views").smartMoneyV2(v2Runtime, limit);
+      boards.statusHeaders(res, r);
+      return res.json(r.rows);
+    } catch (e) {
+      console.error("smart money (v2):", e.message);
+      boards.statusHeaders(res, { status: "unavailable", reason: "the V2 statistics could not be computed" });
+      return res.json([]);
+    }
+  }
   db.all(
     `SELECT wallet, total_volume, transfer_count, incoming_volume, outgoing_volume,
             whale_score, behavior, last_seen
@@ -713,6 +746,13 @@ app.post("/api/explain-tx", async (req, res) => {
 // ========================
 app.get("/api/stablecoin-flow", async (req, res) => {
   const hours = Math.min(parseInt(req.query.hours) || 24, 168);
+  // Adaptive mode: whale transfers from V2 (v2_whales), each transfer counted once; same response structure plus status fields.
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    try { return res.json(await require("../v2/intel-views").stablecoinFlowV2(v2Runtime, hours)); } catch (e) {
+      console.error("stablecoin flow (v2):", e.message);
+      return res.json({ hours, tokens: [], totals: { tx_count: null, volume: null, inflow: null, outflow: null }, source: "v2", status: "unavailable", status_reason: "the V2 statistics could not be computed" });
+    }
+  }
   try {
     const rows = await getStablecoinFlow(hours);
     const totals = rows.reduce(
@@ -794,8 +834,15 @@ app.post("/api/bridge/execute", (_req, res) => {
 // ========================
 // TRENDING — zaman bazlı token aktivitesi
 // ========================
-app.get("/api/trending", (req, res) => {
+app.get("/api/trending", async (req, res) => {
   const hours = Math.min(parseInt(req.query.hours) || 1, 168);
+  // Adaptive mode: whale transfers per asset from V2, each transfer counted once (same shape plus status fields).
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    try { return res.json(await require("../v2/intel-views").trendingV2(v2Runtime, hours)); } catch (e) {
+      console.error("trending (v2):", e.message);
+      return res.json({ hours, rows: [], source: "v2", status: "unavailable", status_reason: "the V2 statistics could not be computed" });
+    }
+  }
   db.all(
     `SELECT
       w.token,

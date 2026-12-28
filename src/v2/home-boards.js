@@ -85,6 +85,14 @@ async function statsFor(store, wallets) {
   return out;
 }
 
+// The row shape of /api/top and /api/smart-money (the legacy `wallets` columns, plus volume_by_asset).
+function walletRow(wallet, w) {
+  return {
+    wallet, total_volume: num(w.inV + w.outV), transfer_count: w.count, whale_score: scoreOf(w.inV, w.outV, w.count), last_seen: stamp(w.lastTs),
+    behavior: behaviorOf(w.inV, w.outV), incoming_volume: num(w.inV), outgoing_volume: num(w.outV), volume_by_asset: Object.fromEntries(Object.entries(w.by).map(([k, v]) => [k, v.volume])),
+  };
+}
+
 async function computeBoard(runtime) {
   const cov = await computeCoverage(runtime);
   const verdict = assessSince(cov);
@@ -108,10 +116,7 @@ async function computeBoard(runtime) {
   const top = candidates.map((wallet) => ({ wallet, w: exact.get(wallet) })).filter((x) => x.w)
     .sort((x, y) => { const a = x.w.inV + x.w.outV, b = y.w.inV + y.w.outV; return a > b ? -1 : a < b ? 1 : x.wallet < y.wallet ? -1 : 1; })
     .slice(0, TOP_MAX)
-    .map(({ wallet, w }) => ({
-      wallet, total_volume: num(w.inV + w.outV), transfer_count: w.count, whale_score: scoreOf(w.inV, w.outV, w.count), last_seen: stamp(w.lastTs),
-      behavior: behaviorOf(w.inV, w.outV), incoming_volume: num(w.inV), outgoing_volume: num(w.outV), volume_by_asset: Object.fromEntries(Object.entries(w.by).map(([k, v]) => [k, v.volume])),
-    }));
+    .map(({ wallet, w }) => walletRow(wallet, w));
   return { ...base, seen, whaleWallets, top };
 }
 
@@ -181,4 +186,4 @@ function statusHeaders(res, s) {
   res.set("X-Lensora-Reason", String(s.reason || "").replace(/[^\x20-\x7E]/g, "").slice(0, 300));
 }
 
-module.exports = { walletCounts, topWallets, walletIndexV2, tokenActivity, statusHeaders, assessSince, behaviorOf, scoreOf, _cache: cache };
+module.exports = { walletCounts, topWallets, walletIndexV2, tokenActivity, statusHeaders, assessSince, behaviorOf, scoreOf, foldWallets, statsFor, walletRow, stamp, num, _cache: cache };
