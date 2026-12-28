@@ -71,7 +71,8 @@ function createNonceReader(opts = {}) {
 }
 
 // The route itself (same path, address validation and response shape as before).
-function registerWalletSummaryRoute(app, { db, readNonce, now = Date.now, ttlMs = DEFAULTS.cacheTtlMs, maxEntries = DEFAULTS.maxCacheEntries }) {
+// v2Lookup (optional, adaptive mode): async (address) => { inWhaleIndex, whaleScore } from the V2 index; null/undefined keeps the legacy lookup.
+function registerWalletSummaryRoute(app, { db, readNonce, v2Lookup = null, now = Date.now, ttlMs = DEFAULTS.cacheTtlMs, maxEntries = DEFAULTS.maxCacheEntries }) {
   const cache = new Map();   // address -> { ts, data }, only known results are stored
 
   app.get("/api/wallet/:addr", async (req, res) => {
@@ -89,19 +90,25 @@ function registerWalletSummaryRoute(app, { db, readNonce, now = Date.now, ttlMs 
     // ── Whale index lookup (read-only, never writes) ──
     let whaleScore = null;
     let inWhaleIndex = false;
-    const walletRow = await new Promise((resolve) => {
-      db.get(
-        `SELECT whale_score FROM wallets WHERE lower(wallet) = ?`,
-        [raw],
-        (err, row) => resolve(err ? null : (row || null))
-      );
-    });
-    if (walletRow) {
-      inWhaleIndex = true;
-      whaleScore = walletRow.whale_score != null ? walletRow.whale_score : null;
+    let indexInfo = null;
+    if (v2Lookup) {
+      const v2 = await v2Lookup(raw);
+      if (v2) { whaleScore = v2.whaleScore; inWhaleIndex = v2.inWhaleIndex; indexInfo = { source: "v2", status: v2.status, reason: v2.reason }; } // null = unknown, never a guessed false
+    } else {
+      const walletRow = await new Promise((resolve) => {
+        db.get(
+          `SELECT whale_score FROM wallets WHERE lower(wallet) = ?`,
+          [raw],
+          (err, row) => resolve(err ? null : (row || null))
+        );
+      });
+      if (walletRow) {
+        inWhaleIndex = true;
+        whaleScore = walletRow.whale_score != null ? walletRow.whale_score : null;
+      }
     }
 
-    const data = { wallet: raw, chainId: 5042, txCountFrom, whaleScore, inWhaleIndex };
+    const data = { wallet: raw, chainId: 5042, txCountFrom, whaleScore, inWhaleIndex, ...(indexInfo ? { index: indexInfo } : {}) };
 
     if (txCountFrom !== null) {
       cache.set(raw, { ts: now(), data });

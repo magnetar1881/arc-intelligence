@@ -732,8 +732,14 @@ async function loadStats(){
       fetch('/api/stats').then(r=>r.json()),
       fetch('/api/stable-hero').then(r=>r.json())
     ]);
-    document.getElementById('s-wallets').textContent=(d.total_wallets||0).toLocaleString();
-    document.getElementById('s-whale-wallets').textContent=(d.whale_wallets||0).toLocaleString();
+    // null = not known (never shown as 0); wallets_status: ok | partial (lower bound) | unavailable, absent in legacy mode
+    const wcell=(id,v)=>{
+      const el=document.getElementById(id);
+      el.textContent=v==null?(d.wallets_status==='unavailable'?'unavailable':'—'):Number(v).toLocaleString()+(d.wallets_status==='partial'?' (partial)':'');
+      if(el.parentElement&&d.wallets_reason)el.parentElement.title=d.wallets_reason;
+    };
+    wcell('s-wallets',d.total_wallets);
+    wcell('s-whale-wallets',d.whale_wallets);
     // status: ok | partial (lower bounds, the window is not fully indexed) | unavailable (no numbers); older responses carry no status
     const unavailable=s.status==='unavailable', partial=s.status==='partial';
     const note=[s.scope,s.status_reason].filter(Boolean).join(' — ');
@@ -749,14 +755,25 @@ async function loadStats(){
   }catch(e){}
 }
 
+// Empty list states. The V2 endpoints keep their array body and report X-Lensora-Status (ok | partial | unavailable) in headers:
+// ok + empty = genuinely nothing yet; partial = indexing incomplete; unavailable = no data source. Legacy responses carry no header.
+function emptyText(resp,none){
+  const h=resp&&resp.headers&&resp.headers.get?resp.headers:null;
+  const st=h?h.get('X-Lensora-Status'):null, why=h?(h.get('X-Lensora-Reason')||''):'';
+  if(st==='unavailable')return 'Unavailable: '+escHtml(why||'the data source is not available')+'.';
+  if(st==='partial')return 'Indexing is incomplete, so nothing can be shown yet'+(why?' ('+escHtml(why)+')':'')+'.';
+  return none;
+}
+
 // ── WHALE FEED (5 adet) ──
 async function loadFeed(){
   try{
-    const rows=await fetch('/api/whales?limit=5').then(r=>r.json());
+    const resp=await fetch('/api/whales?limit=5');
+    const rows=await resp.json();
     const el=document.getElementById('whale-feed');
 
     if(!rows.length){
-      el.innerHTML='<div class="empty">No whale transactions yet.</div>';
+      el.innerHTML='<div class="empty">'+emptyText(resp,'No whale transactions yet.')+'</div>';
     } else {
       el.innerHTML=rows.map(w=>{
         const large=Number(w.amount)>=250000;
@@ -820,9 +837,10 @@ async function loadFeed(){
 // ── TOP WALLETS (5 adet) ──
 async function loadWallets(){
   try{
-    const rows=await fetch('/api/top?limit=5').then(r=>r.json());
+    const resp=await fetch('/api/top?limit=5');
+    const rows=await resp.json();
     const el=document.getElementById('top-wallets');
-    if(!rows.length){el.innerHTML='<div class="empty">No wallet data yet.</div>';return}
+    if(!rows.length){el.innerHTML='<div class="empty">'+emptyText(resp,'No wallet data yet.')+'</div>';return}
     el.innerHTML=rows.map((w,i)=>`
       <a class="wallet-row" href="/wallets/${encodeURIComponent(w.wallet)}" style="text-decoration:none;color:inherit">
         <div class="w-rank">${i+1}</div>
@@ -839,9 +857,10 @@ async function loadWallets(){
 // ── TOKEN ACTIVITY ──
 async function loadTokens(){
   try{
-    const rows=await fetch('/api/token-trend').then(r=>r.json());
+    const resp=await fetch('/api/token-trend');
+    const rows=await resp.json();
     const el=document.getElementById('token-activity');
-    if(!rows.length){el.innerHTML='<div class="empty">No token data yet.</div>';return}
+    if(!rows.length){el.innerHTML='<div class="empty">'+emptyText(resp,'No token data yet.')+'</div>';return}
     const maxC=rows[0]?.transfer_count||1;
     el.innerHTML=`<div class="t-header">
       <span class="t-hl">TOKEN</span>
@@ -849,10 +868,13 @@ async function loadTokens(){
       <span class="t-hl" style="text-align:right">TXS</span>
       <span class="t-hl" style="text-align:right">TREND</span>
     </div>`+rows.map(t=>{
+      const unknownTrend=t.count_1h==null||t.count_prev_1h==null; // V2: the hourly windows are not fully indexed yet
       const curr=t.count_1h||0;
       const prev=t.count_prev_1h||0;
       let trend='';
-      if(curr>0||prev>0){
+      if(unknownTrend){
+        trend=`<span style="color:var(--dim);font-size:10px">—</span>`;
+      } else if(curr>0||prev>0){
         if(prev===0&&curr>0){
           trend=`<span style="color:#10b981;font-size:10px;font-family:monospace">↑ NEW</span>`;
         } else if(curr===0&&prev>0){
@@ -1174,7 +1196,7 @@ async function loadMyWallet(address){
     const d=await fetch('/api/wallet/'+addr,{signal:ctl.signal}).then(r=>r.json());
     set('mw-score', d.whaleScore!=null?Number(d.whaleScore).toFixed(2):'n/a');
     set('mw-sent',  d.txCountFrom!=null?Number(d.txCountFrom).toLocaleString():'—');   // null = unknown, not 0
-    set('mw-whale', d.inWhaleIndex?'Yes':'No');
+    set('mw-whale', d.inWhaleIndex==null?'—':(d.inWhaleIndex?'Yes':'No'));
   }catch(_){ set('mw-score','—'); set('mw-sent','—'); set('mw-whale','—'); }
 
   // ── 2. Proxy: /api/explorer/txlist (server-side, no CORS issue) ──
