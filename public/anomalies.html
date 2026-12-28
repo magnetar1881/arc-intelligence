@@ -35,11 +35,17 @@ body{overflow-x:hidden}
 </div>
 <script>
 function fmt(n){const v=Number(n);if(!isFinite(v))return'—';if(v>=1e12)return(v/1e12).toFixed(2)+'T';if(v>=1e9)return(v/1e9).toFixed(2)+'B';if(v>=1e6)return(v/1e6).toFixed(2)+'M';if(v>=1e3)return(v/1e3).toFixed(1)+'K';return v.toFixed(2)}
+function escHtml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function short(a){return a?a.slice(0,6)+'…'+a.slice(-4):'—'}
 async function init(){
   const data=await fetch('/api/anomalies?hours=24').then(r=>r.json());
   const rows=data.anomalies||[];
-  if(!rows.length){document.getElementById('list').innerHTML='<div class="empty">No anomalies in this window.</div>';return}
+  if(!rows.length){
+    // adaptive mode adds status: ok (a real "none") | partial (indexing incomplete) | unavailable; legacy responses have no status
+    const why=escHtml(data.status_reason||'');
+    document.getElementById('list').innerHTML='<div class="empty">'+(data.status==='unavailable'?'Unavailable: '+(why||'the data source is not available')+'.':data.status==='partial'?'Indexing is incomplete, so anomalies cannot be listed yet'+(why?' ('+why+')':'')+'.':'No anomalies in this window.')+'</div>';
+    return;
+  }
   document.getElementById('list').innerHTML=rows.map(a=>`
     <div class="row">
       <div class="mono" style="color:var(--amber)">${escHtml(a.anomaly_type)}</div>

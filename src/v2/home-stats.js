@@ -58,17 +58,17 @@ async function whaleStats(store, cutoffSec) {
 const age = (sec) => { const m = Math.max(0, Math.floor(sec / 60)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 // ok = the whole 24-hour window is covered; partial = numbers are lower bounds; unavailable = no numbers at all.
-function assess(cov, nowSec, cutoffSec) {
+function assess(cov, nowSec, cutoffSec, label = "24 hours") {
   if (cov.state === "unavailable") return { status: "unavailable", reason: cov.reason };
   const reasons = [];
   const startedAt = cov.coverageStartedAt ? Date.parse(cov.coverageStartedAt) / 1000 : null;
   if (startedAt === null) reasons.push("indexing has not recorded a coverage start yet");
-  else if (startedAt > cutoffSec) reasons.push(`indexing started ${age(nowSec - startedAt)} ago, so the last 24 hours are only partly covered`);
+  else if (startedAt > cutoffSec) reasons.push(`indexing started ${age(nowSec - startedAt)} ago, so the last ${label} are only partly covered`);
   if (cov.state !== "healthy") reasons.push(cov.reason);
   if (cov.acceptedIntegrityExceptions > 0) reasons.push("an operator accepted a known-bad record in the indexed range");
   if (cov.ledgerRanges > 1) reasons.push("the indexed block ranges are not contiguous");
   if (!reasons.length && !cov.completeFromCoverageStart) reasons.push("coverage is not complete");
-  return reasons.length ? { status: "partial", reason: reasons.join("; ") } : { status: "ok", reason: "the last 24 hours are fully indexed" };
+  return reasons.length ? { status: "partial", reason: reasons.join("; ") } : { status: "ok", reason: `the last ${label} are fully indexed` };
 }
 
 const money = (raw, asset) => ({ transfers: null, volume: formatUnits(raw, ASSET_DECIMALS[asset]), volumeRaw: raw.toString() });

@@ -53,6 +53,8 @@ body{overflow-x:hidden}
     <div class="stat"><div class="stat-label">Txs</div><div class="stat-value" id="s-tx">—</div></div>
   </div>
 
+  <div class="page-sub" id="note" style="font-size:12px"></div>
+
   <div class="card">
     <div class="card-head"><span class="card-title">By Token</span></div>
     <div class="row" style="opacity:.7">
@@ -78,16 +80,28 @@ function fmt(n){
 async function init(){
   try{
     const data = await fetch('/api/stablecoin-flow?hours=24').then(r=>r.json());
-    document.getElementById('s-vol').textContent = fmt(data.totals?.volume);
-    document.getElementById('s-in').textContent = fmt(data.totals?.inflow);
-    document.getElementById('s-out').textContent = fmt(data.totals?.outflow);
-    document.getElementById('s-tx').textContent = (data.totals?.tx_count||0).toLocaleString();
     const rows = data.tokens || [];
-    if(!rows.length){
-      document.getElementById('list').innerHTML = '<div class="empty">No USDC/EURC whale flow in this window.</div>';
+    // status is absent in legacy mode; in adaptive mode: ok (zero is a real zero) | partial (lower bound / not known yet) | unavailable
+    const st = data.status, unavailable = st==='unavailable', partial = st==='partial';
+    const unknown = unavailable || (partial && !rows.length);
+    const cell = (v) => unknown ? (unavailable ? 'unavailable' : '—') : fmt(v);
+    document.getElementById('s-vol').textContent = cell(data.totals?.volume);
+    document.getElementById('s-in').textContent = cell(data.totals?.inflow);
+    document.getElementById('s-out').textContent = cell(data.totals?.outflow);
+    document.getElementById('s-tx').textContent = unknown ? (unavailable ? 'unavailable' : '—') : (data.totals?.tx_count||0).toLocaleString() + (partial ? ' (partial)' : '');
+    const note = document.getElementById('note');
+    if(note){ note.textContent = [data.scope, data.status_reason].filter(Boolean).join(' — '); }
+    function escHtml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+    if(unavailable){
+      document.getElementById('list').innerHTML = '<div class="empty">Unavailable: ' + escHtml(data.status_reason || 'the data source is not available') + '.</div>';
       return;
     }
-    function escHtml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+    if(!rows.length){
+      document.getElementById('list').innerHTML = unknown
+        ? '<div class="empty">Indexing is incomplete, so the flow cannot be shown yet (' + escHtml(data.status_reason || 'partial coverage') + ').</div>'
+        : '<div class="empty">No USDC/EURC whale flow in this window.</div>';
+      return;
+    }
     document.getElementById('list').innerHTML = rows.map(t=>`
       <div class="row">
         <div class="mono" style="color:var(--blue3);font-weight:700">${escHtml(t.token)}</div>

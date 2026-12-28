@@ -36,10 +36,17 @@ body{overflow-x:hidden}
 </div>
 <script>
 function fmt(n){const v=Number(n);if(!isFinite(v))return'—';if(v>=1e12)return(v/1e12).toFixed(2)+'T';if(v>=1e9)return(v/1e9).toFixed(2)+'B';if(v>=1e6)return(v/1e6).toFixed(2)+'M';if(v>=1e3)return(v/1e3).toFixed(1)+'K';return v.toFixed(2)}
+function escHtml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function short(a){return a?a.slice(0,6)+'…'+a.slice(-4):'—'}
 async function init(){
-  const rows=await fetch('/api/smart-money?limit=50').then(r=>r.json());
-  if(!rows.length){document.getElementById('list').innerHTML='<div class="empty">No scored wallets yet.</div>';return}
+  const resp=await fetch('/api/smart-money?limit=50');
+  const rows=await resp.json();
+  if(!rows.length){
+    // adaptive mode reports X-Lensora-Status: ok (nothing yet) | partial (indexing incomplete) | unavailable; legacy responses carry no header
+    const st=resp.headers.get('X-Lensora-Status'), why=escHtml(resp.headers.get('X-Lensora-Reason')||'');
+    document.getElementById('list').innerHTML='<div class="empty">'+(st==='unavailable'?'Unavailable: '+(why||'the data source is not available')+'.':st==='partial'?'Indexing is incomplete, so no ranking can be shown yet'+(why?' ('+why+')':'')+'.':'No scored wallets yet.')+'</div>';
+    return;
+  }
   document.getElementById('list').innerHTML=rows.map((w,i)=>`
     <div class="row">
       <div class="mono">${i+1}</div>
