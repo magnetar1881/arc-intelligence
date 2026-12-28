@@ -83,7 +83,10 @@ app.get("/api/whales", async (req, res, next) => {
     try {
       const { compatWhales } = require("../v2/compat");
       const legacy = await require("../v2/legacy-handle").get(v2Runtime);
-      return res.json(await compatWhales(v2Runtime.store, legacy, limit));
+      const rows = await compatWhales(v2Runtime.store, legacy, limit);
+      // The body stays an array. Its coverage status travels in headers so an empty feed can be told apart from an incomplete or unavailable one.
+      try { require("../v2/home-boards").statusHeaders(res, await require("../v2/home-stats").homeSnapshot(v2Runtime)); } catch (_) { /* optional */ }
+      return res.json(rows);
     } catch (e) { console.error("compat whales fallback:", e.message); }
   }
   return legacyWhales(req, res, limit);
@@ -115,8 +118,21 @@ function legacyWhales(req, res, limit) {
 // ========================
 // API: top cüzdanlar
 // ========================
-app.get("/api/top", (req, res) => {
+app.get("/api/top", async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit) || 10, 50);
+  // Adaptive mode: the legacy `wallets` table is frozen, so the ranking comes from the V2 wallet statistics (same row shape).
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    try {
+      const boards = require("../v2/home-boards");
+      const r = await boards.topWallets(v2Runtime, limit);
+      boards.statusHeaders(res, r);
+      return res.json(r.rows);
+    } catch (e) {
+      console.error("top wallets (v2):", e.message);
+      require("../v2/home-boards").statusHeaders(res, { status: "unavailable", reason: "the V2 statistics could not be computed" });
+      return res.json([]);
+    }
+  }
   db.all(
     `SELECT wallet, total_volume, transfer_count, whale_score, last_seen,
      behavior, incoming_volume, outgoing_volume
@@ -818,7 +834,20 @@ app.get("/api/trending", (req, res) => {
 // ========================
 // TOKEN TREND
 // ========================
-app.get("/api/token-trend", (req, res) => {
+app.get("/api/token-trend", async (req, res) => {
+  // Adaptive mode: the legacy `tokens` table is frozen; USDC and EURC counts come from the V2 index (same row shape).
+  if (v2Runtime && v2Runtime.mode === "adaptive") {
+    try {
+      const boards = require("../v2/home-boards");
+      const r = await boards.tokenActivity(v2Runtime);
+      boards.statusHeaders(res, r);
+      return res.json(r.rows);
+    } catch (e) {
+      console.error("token activity (v2):", e.message);
+      require("../v2/home-boards").statusHeaders(res, { status: "unavailable", reason: "the V2 statistics could not be computed" });
+      return res.json([]);
+    }
+  }
   db.all(
     `SELECT
       t.token,
@@ -975,6 +1004,8 @@ const { createNonceReader, registerWalletSummaryRoute } = require("./wallet-summ
 registerWalletSummaryRoute(app, {
   db,
   readNonce: createNonceReader({ rpcUrl: process.env.RPC_URL || "https://rpc.mainnet.arc.io" }),
+  // Adaptive mode: whale score and index membership come from V2 (the legacy `wallets` table is frozen).
+  v2Lookup: v2Runtime && v2Runtime.mode === "adaptive" ? (addr) => require("../v2/home-boards").walletIndexV2(v2Runtime, addr) : null,
 });
 
 // ARC-SCAN FALLBACK PROXY (/api/arcscan/txlist): registered above by ./explorer-proxy.js

@@ -172,7 +172,7 @@ function legacyDb() {
 const serve = async (app) => { const srv = http.createServer(app); await new Promise((r) => srv.listen(0, "127.0.0.1", r)); return { base: `http://127.0.0.1:${srv.address().port}`, close: () => new Promise((r) => srv.close(r)) }; };
 const get = async (base, p) => { const r = await fetch(base + p); return { status: r.status, body: await r.json() }; };
 
-test("endpoints: legacy and shadow modes answer exactly as before; adaptive mode uses V2 and keeps the wallet counts", async () => {
+test("endpoints: legacy and shadow modes answer exactly as before; adaptive mode uses V2 for the figures and the wallet counts", async () => {
   const db = await legacyDb();
   const s = await open();
   try {
@@ -188,26 +188,69 @@ test("endpoints: legacy and shadow modes answer exactly as before; adaptive mode
         assert.equal(hero.source, "legacy"); assert.equal(hero.usdc_txs, 1); assert.equal(hero.usdc_vol, 700000); assert.equal(hero.eurc_txs, 1); assert.ok(hero.last_seen);
       } finally { await srv.close(); }
     }
-    // adaptive mode: V2 figures, legacy wallet counts untouched, labelled as such
+    // adaptive mode: V2 figures and V2 wallet counts
     home._cache.invalidate("");
     const srv = await mk(s.runtime);
     try {
       const st = (await get(srv.base, "/api/stats")).body, hero = (await get(srv.base, "/api/stable-hero")).body;
       assert.equal(st.source, "v2"); assert.equal(st.whales_24h, 1); assert.deepEqual(st.volume_24h_by_asset, { USDC: "300000", EURC: "0" });
-      assert.equal(st.total_wallets, 3); assert.equal(st.whale_wallets, 2); assert.equal(st.total_whales, 3); assert.match(st.wallets_source, /legacy/);
+      assert.equal(st.wallets_source, "v2"); assert.equal(typeof st.total_wallets, "number"); assert.equal(typeof st.whale_wallets, "number"); assert.ok(["ok", "partial"].includes(st.wallets_status));
+      assert.equal(st.total_whales, 3, "total_whales is not shown on the home page and stays a legacy figure");
       assert.equal(hero.source, "v2"); assert.equal(hero.status, "ok"); assert.equal(hero.usdc_txs, 1); assert.equal(hero.usdc_vol, 300000); assert.equal(hero.eurc_txs, 1); assert.equal(hero.usdc.volume, "300000");
       assert.ok(hero.last_indexed_at && Date.now() - Date.parse(hero.last_indexed_at) < 60000, "freshness is the V2 indexing time");
     } finally { await srv.close(); }
     // adaptive mode with no V2 data: HTTP 200, honest unavailable, no zeros
-    home._cache.invalidate("");
+    home._cache.invalidate(""); require("../src/v2/home-boards")._cache.invalidate("");
     const dead = await mk({ mode: "adaptive", config: s.runtime.config, readStore: async () => null, scanner: null });
     try {
       const st = (await get(dead.base, "/api/stats")), hero = (await get(dead.base, "/api/stable-hero"));
       assert.equal(st.status, 200); assert.equal(hero.status, 200);
       assert.equal(hero.body.status, "unavailable"); assert.equal(hero.body.usdc_txs, null); assert.equal(hero.body.usdc_vol, null);
-      assert.equal(st.body.whales_24h, null); assert.equal(st.body.volume_24h, null); assert.equal(st.body.total_wallets, 3);
+      assert.equal(st.body.whales_24h, null); assert.equal(st.body.volume_24h, null); assert.equal(st.body.total_wallets, null); assert.equal(st.body.wallets_status, "unavailable");
     } finally { await dead.close(); }
   } finally { await s.close(); await new Promise((r) => db.close(r)); }
+});
+
+// ---------- Top Wallets, wallet counts, Token Activity and the My wallet lookup (adaptive mode) ----------
+test("adaptive boards: exact V2 wallet totals, legacy-equivalent behavior and score, token counts, honest unavailable", async () => {
+  const boards = require("../src/v2/home-boards");
+  const s = await open();
+  try {
+    await s.usdc(300000n * U18, NOW - 1800); await s.usdc(50000n * U18 + 7n, NOW - 5400); await s.eurc(3n * U6, NOW - 5400);
+    await s.finish(); boards._cache.invalidate("");
+    const top = await boards.topWallets(s.runtime, 5);
+    assert.equal(top.status, "ok", top.reason);
+    const [first] = top.rows;
+    assert.deepEqual(Object.keys(first).slice(0, 8), ["wallet", "total_volume", "transfer_count", "whale_score", "last_seen", "behavior", "incoming_volume", "outgoing_volume"]);
+    assert.equal(top.rows.length, 2); assert.equal(first.transfer_count, 3); // A: three transfers out (USDC, USDC, EURC), B: the same three in
+    assert.equal(first.volume_by_asset.USDC, formatUnits(350000n * U18 + 7n, 18)); // exact, USDC and EURC kept apart
+    assert.equal(first.volume_by_asset.EURC, "3");
+    assert.match(first.last_seen, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+    const byWallet = Object.fromEntries(top.rows.map((r) => [r.wallet, r]));
+    assert.equal(byWallet[A].behavior, "exited"); assert.equal(byWallet[B].behavior, "holder"); // only out / only in, as the legacy rule
+    assert.equal(byWallet[A].whale_score, 0.46); // legacy formula: volume 0.35 (>= 250k) + activity 0.04 (3 transfers) + exited 0.05 + flow 0.02
+    assert.equal(byWallet[B].whale_score, 0.57); // 0.35 + 0.04 + holder 0.12 + incoming only 0.06
+    const c = await boards.walletCounts(s.runtime);
+    assert.equal(c.total_wallets, 2); assert.equal(c.whale_wallets, 2); assert.equal(c.status, "ok");
+    const t = await boards.tokenActivity(s.runtime, NOW_MS);
+    assert.equal(t.status, "ok", t.reason);
+    const usdc = t.rows.find((r) => r.symbol === "USDC"), eurc = t.rows.find((r) => r.symbol === "EURC");
+    assert.deepEqual([usdc.token, usdc.transfer_count, usdc.unique_wallets, usdc.count_1h, usdc.count_prev_1h], [T.USDC_ERC20, 2, 2, 1, 1]);
+    assert.deepEqual([eurc.token, eurc.transfer_count, eurc.count_1h, eurc.count_prev_1h], [T.EURC, 1, 0, 1]);
+    const mine = await boards.walletIndexV2(s.runtime, A), other = await boards.walletIndexV2(s.runtime, addr(0xc3));
+    assert.equal(mine.inWhaleIndex, true); assert.equal(mine.whaleScore, 0.46); assert.equal(other.inWhaleIndex, false); assert.equal(other.whaleScore, null);
+    // indexing started less than two hours ago: the hourly trend is unknown (null), not zero
+    await s.store.setMeta("coverage_started_at", String(NOW - H)); boards._cache.invalidate("");
+    const young = await boards.tokenActivity(s.runtime, NOW_MS);
+    assert.equal(young.status, "partial"); assert.equal(young.rows[0].count_1h, null); assert.equal(young.rows[0].count_prev_1h, null); assert.ok(young.rows[0].transfer_count > 0);
+    // no V2 data at all: unavailable with empty rows and null counts, never zeros
+    boards._cache.invalidate("");
+    const dead = { mode: "adaptive", config: s.runtime.config, readStore: async () => null, scanner: null };
+    assert.equal((await boards.topWallets(dead, 5)).status, "unavailable"); assert.deepEqual((await boards.topWallets(dead, 5)).rows, []);
+    const dc = await boards.walletCounts(dead); assert.equal(dc.total_wallets, null); assert.equal(dc.whale_wallets, null);
+    assert.equal((await boards.tokenActivity(dead)).status, "unavailable");
+    const dw = await boards.walletIndexV2(dead, A); assert.equal(dw.inWhaleIndex, null); assert.equal(dw.whaleScore, null);
+  } finally { await s.close(); }
 });
 
 // ---------- the home page itself ----------

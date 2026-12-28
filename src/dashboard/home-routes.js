@@ -3,6 +3,7 @@
 // in adaptive mode (the legacy scanner is off) the 24-hour figures come from the V2 transfers instead.
 
 const { homeSnapshot, stableHero, statsV2 } = require("../v2/home-stats");
+const { walletCounts } = require("../v2/home-boards");
 
 const isV2 = (rt) => Boolean(rt && rt.mode === "adaptive");
 
@@ -71,13 +72,23 @@ function registerHomeRoutes(app, { db, getRuntime }) {
         const base = Object.assign({}, ...results);
         const rt = getRuntime();
         if (!isV2(rt)) return res.json({ ...base, source: "legacy" });
-        // Adaptive mode: the legacy scanner is off, so the 24-hour whale figures come from the V2 transfers. The wallet counts stay as they were.
+        // Adaptive mode: the legacy scanner is off, so the 24-hour whale figures and the wallet counts come from V2.
         let v2;
         try { v2 = statsV2(await homeSnapshot(rt)); } catch (e) {
           console.error("home stats (v2):", e.message);
           v2 = { source: "v2", status: "unavailable", status_reason: "the V2 statistics could not be computed", whales_24h: null, volume_24h: null, volume_24h_by_asset: null };
         }
-        res.json({ ...base, ...v2, wallets_source: "legacy table (not updated by the V2 scanner)" });
+        // The two address counts the home page shows come from the V2 wallet statistics; null (never 0) when they are not known.
+        // total_whales and total_tokens are not shown on the home page and remain legacy figures.
+        let wallets;
+        try {
+          const c = await walletCounts(rt);
+          wallets = { total_wallets: c.total_wallets, whale_wallets: c.whale_wallets, wallets_source: "v2", wallets_status: c.status, wallets_reason: c.reason, wallets_since: c.since };
+        } catch (e) {
+          console.error("home wallet counts (v2):", e.message);
+          wallets = { total_wallets: null, whale_wallets: null, wallets_source: "v2", wallets_status: "unavailable", wallets_reason: "the V2 statistics could not be computed", wallets_since: null };
+        }
+        res.json({ ...base, ...v2, ...wallets, legacy_fields: ["total_whales", "total_tokens"] });
       })
       .catch((err) => res.status(500).json({ error: err.message }));
   });
