@@ -677,7 +677,7 @@ async function init(){
       else{
         set('s-score',  d.whaleScore != null ? Number(d.whaleScore).toFixed(2) : 'n/a');
         set('s-sent',   d.txCountFrom != null ? Number(d.txCountFrom).toLocaleString() : '—');
-        set('s-whale',  d.inWhaleIndex ? 'Yes' : 'No');
+        set('s-whale',  d.inWhaleIndex == null ? 'Unknown' : (d.inWhaleIndex ? 'Yes' : 'No'));
       }
     }catch(_){ set('s-score','—'); }
   })();
